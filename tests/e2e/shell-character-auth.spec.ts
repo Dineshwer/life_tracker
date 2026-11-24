@@ -286,7 +286,7 @@ test.describe('shell flows', () => {
 
   test('theme toggle flips data-theme (rail on desktop, More sheet on phone)', async ({ page }, info) => {
     await page.goto('/today?demo=1', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); localStorage.clear(); });
     await page.goto('/today?demo=1&skin=canopy', { waitUntil: 'domcontentloaded' });
     const t0 = await page.evaluate(() => document.documentElement.dataset.theme);
     if (isPhone(info)) { await page.getByRole('button', { name: 'More' }).click(); await page.getByRole('button', { name: /light mode|dark mode/i }).click(); }

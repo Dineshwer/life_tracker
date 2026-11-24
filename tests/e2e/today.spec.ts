@@ -104,7 +104,7 @@ test('wake: exactly 15 minutes late is on time, 16 is late (+5)', async ({ page 
   await open(page, '2026-03-10T07:15:00');
   await page.getByRole('button', { name: /I'm up/ }).click();
   await expect(page.locator('.wake-ok')).toBeVisible();
-  await page.evaluate((k) => localStorage.removeItem(k), KEY);
+  await page.evaluate((k) => { window.dispatchEvent(new Event('pagehide')); localStorage.removeItem(k); }, KEY);
   await open(page, '2026-03-10T07:16:00');
   await page.getByRole('button', { name: /I'm up/ }).click();
   await expect(page.locator('.wake-late')).toHaveText(/Up 16 min late/);

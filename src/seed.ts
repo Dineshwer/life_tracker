@@ -6,15 +6,15 @@ const h = (id: string, name: string, stat: Habit['stat'], cadence: Habit['cadenc
 
 export function seed() {
   const habits: Habit[] = [
-    h('meditate', 'Meditation', 'mind', { type: 'daily' }, 20, '2 minutes of breathing'),
-    h('read', 'Reading', 'mind', { type: 'daily' }, 15, '1 page'),
-    h('journal', 'Journal', 'mind', { type: 'daily' }, 10, 'One sentence'),
-    h('stretch', 'Stretching', 'body', { type: 'daily' }, 10, '3 minutes'),
-    h('posture', 'Posture work', 'body', { type: 'daily' }, 10, 'One drill'),
-    h('gym', 'Gym', 'body', { type: 'weekly', perWeek: 4 }, 30, '15 min mobility or one lift'),
-    h('voice', 'Voice & accent', 'skill', { type: 'daily' }, 15, '5 minutes reading aloud'),
-    h('talk', 'Talk to someone new', 'discipline', { type: 'daily' }, 25, 'A greeting and one question'),
-    h('cyber', 'Cybersecurity study', 'skill', { type: 'daily' }, 20, '20 minutes'),
+    h('meditate', 'Meditation (10 min)', 'mind', { type: 'daily' }, 20, '2 minutes of breathing'),
+    h('read', 'Reading (20 pages)', 'mind', { type: 'daily' }, 15, '1 page'),
+    h('journal', 'Journal (half a page)', 'mind', { type: 'daily' }, 10, 'One sentence'),
+    h('stretch', 'Stretching (15 min)', 'body', { type: 'daily' }, 10, '3 minutes'),
+    h('posture', 'Posture work (10 min)', 'body', { type: 'daily' }, 10, 'One drill'),
+    h('gym', 'Gym (full session)', 'body', { type: 'weekly', perWeek: 4 }, 30, '15 min mobility or one lift'),
+    h('voice', 'Voice & accent (20 min)', 'skill', { type: 'daily' }, 15, '5 minutes reading aloud'),
+    h('talk', 'Talk to someone new (5+ min chat)', 'discipline', { type: 'daily' }, 25, 'A greeting and one question'),
+    h('cyber', 'Cybersecurity study (1h)', 'skill', { type: 'daily' }, 20, '20 minutes'),
     h('agency', 'Agency block (1.5h)', 'discipline', { type: 'daily' }, 25, '45 minutes'),
   ];
   const blocks: TimeBlock[] = [
