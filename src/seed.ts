@@ -14,7 +14,7 @@ export function seed() {
     h('gym', 'Gym (full session)', 'body', { type: 'weekly', perWeek: 4 }, 30, '15 min mobility or one lift'),
     h('voice', 'Voice & accent (20 min)', 'skill', { type: 'daily' }, 15, '5 minutes reading aloud'),
     h('talk', 'Talk to someone new (5+ min chat)', 'discipline', { type: 'daily' }, 25, 'A greeting and one question'),
-    h('cyber', 'Cybersecurity study (1h)', 'skill', { type: 'daily' }, 20, '20 minutes'),
+    h('skill', 'Skill of the day (1h)', 'skill', { type: 'daily' }, 20, '20 minutes'),
     h('agency', 'Agency block (1.5h)', 'discipline', { type: 'daily' }, 25, '45 minutes'),
   ];
   const blocks: TimeBlock[] = [

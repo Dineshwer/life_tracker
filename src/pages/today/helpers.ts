@@ -3,16 +3,6 @@ import { fromISO, isWeekend, minutes, weekDays } from '../../lib/dates';
 
 export const SLEEP = '23:00';
 
-export const SKILL_OF_DAY: Record<number, { title: string; line: string }> = {
-  1: { title: 'Cybersecurity', line: 'Monday belongs to cybersecurity. One concept, understood properly.' },
-  2: { title: 'Drawing', line: 'Tuesday is for drawing. Hand and eye, slowly.' },
-  3: { title: 'Reading deep-dive', line: 'Wednesday is a deep read. One text, given real attention.' },
-  4: { title: 'Courses', line: 'Thursday is for coursework. Move one lesson forward.' },
-  5: { title: 'Cybersecurity labs', line: 'Friday is cybersecurity labs. Hands on the keyboard.' },
-  6: { title: 'Free build', line: 'Saturday is a free build. Make something without a brief.' },
-  0: { title: 'Weekly review', line: 'Sunday is the weekly review. Look back, then set the week.' },
-};
-
 export const statVar = (s: string) => `var(--${s})`;
 
 export function blocksForDay(blocks: TimeBlock[], date: ISODate) {

@@ -43,4 +43,12 @@ export const CHANNEL_SUGGESTED: CatalogChannel[] = [
   { handle: '@TheB1M', cid: 'UC6n8I1UDTKP1IWjQMg6_TwA', name: 'The B1M', topic: 'sci', origin: 'suggest', about: 'Construction and megaprojects around the world' },
   { handle: '@Mathologer', cid: 'UC1_uAIS3r8Vu6JjXWvastJg', name: 'Mathologer', topic: 'sci', origin: 'suggest', about: 'Beautiful mathematics explained visually' },
   { handle: '@FoundandExplained', cid: 'UCpM4zrZ9c_apiEj6CApj2yw', name: 'Found And Explained', topic: 'sci', origin: 'suggest', about: 'Science and engineering curiosities explained' },
+  // MENTALISM: reading people, cold reading, mind-reading performance
+  { handle: '@OfficialDerrenBrown', cid: 'UCZFjYOyCdMxbt59vZNuqBpw', name: 'Derren Brown', topic: 'ment', origin: 'suggest', about: 'The best-known mentalist: suggestion, psychology and showmanship' },
+  { handle: '@Ozthementalist', cid: 'UCubG-VsfWCIOuKUFqqo9otA', name: 'Oz Pearlman', topic: 'ment', origin: 'suggest', about: 'Mind reading in everyday conversation, from a top mentalist' },
+  { handle: '@chasehughesofficial', cid: 'UCUBj_5pwQZaoXfBrEQQbADw', name: 'Chase Hughes', topic: 'ment', origin: 'suggest', about: 'Behaviour expert on reading people, influence and body language' },
+  { handle: '@Vvanedwards', cid: 'UCj9QBB4bNTv29f4oFIreNmw', name: 'Vanessa Van Edwards', topic: 'ment', origin: 'suggest', about: 'Science of People: body language, micro-expressions and charisma' },
+  { handle: '@SpideyHypnosis', cid: 'UCLESI66b8Efqw9EjFteMbbg', name: 'Spidey', topic: 'ment', origin: 'suggest', about: 'Mentalist and hypnotist who shows some of the methods' },
+  { handle: '@Thatmindreader', cid: 'UCU-LcQ4lsQ8bD_v0H3QawPw', name: 'Peter Turner', topic: 'ment', origin: 'suggest', about: 'Mind reader whose methods mix psychology and cold reading' },
+  { handle: '@chrisramsay52', cid: 'UCrPUg54jUy1T_wII9jgdRbg', name: 'Chris Ramsay', topic: 'ment', origin: 'suggest', about: 'Magic, puzzles and mentalism breakdowns' },
 ];

@@ -16,7 +16,7 @@ export function applyDemo() {
     for (const h of st.habits) {
       if (h.cadence.type === 'weekly') { if ([1, 2, 4, 6].includes(dow) && rnd() > 0.15) useStore.getState().logHabit(h.id, d, 'full'); continue; }
       const r = rnd();
-      if (back === 0 && ['agency', 'cyber', 'voice', 'talk', 'posture'].includes(h.id)) continue; // leave today partly open
+      if (back === 0 && ['agency', 'skill', 'voice', 'talk', 'posture'].includes(h.id)) continue; // leave today partly open
       if (r > 0.3) useStore.getState().logHabit(h.id, d, 'full');
       else if (r > 0.18) useStore.getState().logHabit(h.id, d, 'min');
     }

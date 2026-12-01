@@ -20,4 +20,4 @@ export const COURSES_ALL: CatalogCourse[] = dedupe([...COURSE_PICKS, ...COURSE_S
 export { CHANNEL_PICKS };
 
 /** Bump when entries are ADDED to the catalog: seedCatalog() then inserts the entries that have no row yet (never overwrites rows). */
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;

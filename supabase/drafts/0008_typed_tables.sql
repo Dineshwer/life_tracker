@@ -20,7 +20,7 @@ do $$ begin create domain public.ledger_unit     as text check (value in ('kg','
 do $$ begin create domain public.ledger_score    as smallint check (value between 1 and 5); exception when duplicate_object then null; end $$;
 do $$ begin create domain public.ledger_text     as text check (char_length(value) <= 2000); exception when duplicate_object then null; end $$;
 do $$ begin create domain public.ledger_longtext as text check (char_length(value) <= 200000); exception when duplicate_object then null; end $$;
-do $$ begin create domain public.ledger_topic    as text check (value in ('mind','comm','biz','tech','psy','art','tamil','econ','fin','sci')); exception when duplicate_object then null; end $$;
+do $$ begin create domain public.ledger_topic    as text check (value in ('mind','comm','biz','tech','psy','ment','art','tamil','econ','fin','sci')); exception when duplicate_object then null; end $$;
 do $$ begin create domain public.ledger_fin_sub  as text check (value in ('stocks','investing','saving')); exception when duplicate_object then null; end $$;
 do $$ begin create domain public.ledger_list     as text check (value in ('mine','suggested','hidden')); exception when duplicate_object then null; end $$;
 do $$ begin create domain public.ledger_origin   as text check (value in ('pick','suggest','custom')); exception when duplicate_object then null; end $$;
@@ -500,7 +500,7 @@ create table if not exists public.channels (
   id ledger_id not null,
   handle text not null check (char_length(handle) between 1 and 200),
   cid text check (char_length(cid) <= 100),
-  topic text not null check (topic in ('mind','comm','biz','tech','psy','art','tamil','econ','fin','sci','sec','per','code')),
+  topic text not null check (topic in ('mind','comm','biz','tech','psy','ment','art','tamil','econ','fin','sci','sec','per','code')),
   sub ledger_fin_sub,
   name text check (char_length(name) <= 200),
   about text check (char_length(about) <= 500),

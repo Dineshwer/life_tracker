@@ -10,7 +10,8 @@ import { REJECTION_GOAL } from '../lib/rejections';
 import { DayLine } from './today/DayLine';
 import OnePanel from './one/OnePanel';
 import { RingTap } from './today/RingTap';
-import { SKILL_OF_DAY, blocksForDay, dueToday, fmtHours, freeMinutesLeft, statVar } from './today/helpers';
+import { blocksForDay, dueToday, fmtHours, freeMinutesLeft, statVar } from './today/helpers';
+import { SKILLS, SKILL_HABIT, skillKey, skillState, type SkillId } from '../lib/skillCycle';
 import './today/today.css';
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -40,7 +41,12 @@ export default function Today() {
 
   const todayXP = xp.filter((e) => e.date === d).reduce((a, e) => a + e.amount, 0);
   const byStat = sumByStat(xp);
-  const skill = SKILL_OF_DAY[new Date().getDay()];
+  const kv = useStore((st) => st.kv);
+  const setKV = useStore((st) => st.setKV);
+  const removeKV = useStore((st) => st.removeKV);
+  const sk = useMemo(() => skillState(logs, kv, d), [logs, kv, d]);
+  const skill = SKILLS[sk.today];
+  const pickSkill = (id: SkillId) => (id === sk.expected ? removeKV(skillKey(d)) : setKV(skillKey(d), id));
 
   const quick = [
     ...due.filter((x) => x.level === 'none').map((x) => ({ key: x.h.id, title: x.h.name, cost: x.h.xp, color: statVar(x.h.stat), run: () => logHabit(x.h.id, d, 'min'), hint: x.h.minimum })),
@@ -62,7 +68,17 @@ export default function Today() {
         <div className="hero-text">
           <div className="t-greet">{greet}, {settings.name}.</div>
           <h1 className="display t-date"><em>{weekday}</em><span>{dateRest}</span></h1>
-          <p className="t-skill-line"><span className="label">Skill of the day</span>{skill.line}</p>
+          <div className="t-skill-line" data-testid="skill-of-day">
+            <span className="label">Skill of the day{sk.done ? ' · done' : ''}</span>
+            <span>{skill.line}</span>
+            {!sk.locked && (
+              <span className="t-skill-swap">
+                {sk.swapped ? <button type="button" onClick={() => pickSkill(sk.expected)}>Back to {SKILLS[sk.expected].title}</button>
+                  : (['cyber', 'draw', 'photo'] as SkillId[]).filter((x) => x !== sk.today).map((x) => <button type="button" key={x} onClick={() => pickSkill(x)}>Swap to {SKILLS[x].title}</button>)}
+              </span>
+            )}
+            {sk.lockReason === 'skipped' && <span className="t-skill-note">Skipped last time, so no swap today.</span>}
+          </div>
           <div className="wake">
             {wakeLog ? (
               <div className="wake-done">
@@ -105,7 +121,7 @@ export default function Today() {
                   <RingTap state={level} label={`Log ${h.name}`} color={statVar(h.stat)}
                     onFull={() => logHabit(h.id, d, 'full')} onMin={() => logHabit(h.id, d, 'min')} onClear={() => logHabit(h.id, d, null)} />
                   <div className="hl-main">
-                    <div className={`hl-name${level === 'full' ? ' done' : ''}`}><i className="sdot" />{h.name}</div>
+                    <div className={`hl-name${level === 'full' ? ' done' : ''}`}><i className="sdot" />{h.id === SKILL_HABIT ? `${h.name}: ${SKILLS[sk.today].title}` : h.name}</div>
                     <div className="hl-sub">
                       {level === 'min' ? `Minimum: ${h.minimum ?? 'done'}` : h.cadence.type === 'weekly' && week !== undefined ? `${week} of ${h.cadence.perWeek} this week` : h.minimum ? `Minimum: ${h.minimum}` : STAT_LABEL[h.stat]}
                       {level !== 'min' && h.cadence.type === 'weekly' && week !== undefined && h.minimum ? ` · min: ${h.minimum}` : ''}

@@ -73,13 +73,17 @@ test('hero greeting follows the hour (early morning, afternoon, late night)', as
   for (const [at, text] of cases) { await open(page, at); await expect(page.locator('.t-greet')).toContainText(text); }
 });
 
-test('hero shows the date for the clock, and the skill of that weekday', async ({ page }) => {
+test('hero shows the date for the clock, and the skill of the day from the cycle', async ({ page }) => {
   await open(page, '2026-03-09T10:00:00'); // a Monday
   await expect(page.locator('.t-date')).toContainText('Monday');
   await expect(page.locator('.t-date')).toContainText('9 March');
-  await expect(page.locator('.t-skill-line')).toContainText('cybersecurity');
-  await open(page, '2026-03-15T10:00:00'); // a Sunday
-  await expect(page.locator('.t-skill-line')).toContainText('weekly review');
+  const sk = page.getByTestId('skill-of-day');
+  await expect(sk).toContainText('Cybersecurity');
+  await sk.getByRole('button', { name: 'Swap to Drawing' }).click();
+  await expect(sk).toContainText('Drawing. Portraits');
+  await expect(page.locator('.hl-name', { hasText: 'Skill of the day' })).toContainText('Drawing');
+  await sk.getByRole('button', { name: 'Back to Cybersecurity' }).click();
+  await expect(sk).toContainText('Cybersecurity.');
 });
 
 /* ---------- wake ---------- */

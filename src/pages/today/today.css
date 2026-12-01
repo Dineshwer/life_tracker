@@ -17,6 +17,9 @@
 .t-date span { font-weight: calc(var(--display-weight) - 80); }
 .t-skill-line { font-family: var(--font-display); font-style: var(--em-style); font-variation-settings: 'SOFT' 100, 'WONK' 1; font-size: 1.05rem; line-height: 1.4; color: var(--text); max-width: 34ch; margin-top: 8px; display: grid; gap: 4px; }
 .t-skill-line .label { font-family: var(--font-ui); font-style: normal; color: var(--t-accent); }
+.t-skill-swap { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-ui); font-style: normal; }
+.t-skill-swap button { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; font-size: 0.82rem; color: var(--t-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.t-skill-note { font-family: var(--font-ui); font-style: normal; font-size: 0.8rem; color: var(--t-muted); }
 .wake { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .wake-btn { white-space: nowrap; display: inline-flex; align-items: baseline; gap: 12px; padding: 12px 22px; border-radius: calc(var(--r-control) * 1.4); }
 .wake-btn .display { font-size: 1.45rem; line-height: 1; font-weight: calc(var(--display-weight) + 70); color: var(--btn-ink); }

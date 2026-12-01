@@ -1,12 +1,12 @@
 /* Entertainment redesign: FROZEN CONTRACT. Types shared by catalog, data, loader and UI work. Do not change without telling the lead. */
 
 /** Topics. Labels live in TOPICS. 'sci' only appears in Suggested (the owner removed Science from My picks). */
-export type TopicId = 'mind' | 'comm' | 'biz' | 'tech' | 'psy' | 'art' | 'tamil' | 'econ' | 'fin' | 'sci';
+export type TopicId = 'mind' | 'comm' | 'biz' | 'tech' | 'psy' | 'ment' | 'art' | 'tamil' | 'econ' | 'fin' | 'sci';
 /** Sub-topics, used only by Finance. */
 export type FinSub = 'stocks' | 'investing' | 'saving';
 export const TOPICS: { id: TopicId; label: string }[] = [
   { id: 'mind', label: 'Mindset' }, { id: 'comm', label: 'Communication' }, { id: 'biz', label: 'Business' },
-  { id: 'tech', label: 'Tech & security' }, { id: 'psy', label: 'Psychology' }, { id: 'econ', label: 'Economics' },
+  { id: 'tech', label: 'Tech & security' }, { id: 'psy', label: 'Psychology' }, { id: 'ment', label: 'Mentalism' }, { id: 'econ', label: 'Economics' },
   { id: 'fin', label: 'Finance' }, { id: 'art', label: 'Art' }, { id: 'sci', label: 'Science & engineering' }, { id: 'tamil', label: 'Tamil' },
 ];
 export const FIN_SUBS: { id: FinSub; label: string }[] = [{ id: 'stocks', label: 'Stocks' }, { id: 'investing', label: 'Investing' }, { id: 'saving', label: 'Money saving' }];
