@@ -1,101 +1,139 @@
-import { SectionHeader } from '../../components/ui';
+import { useMemo, useState } from 'react';
 import { IconClose, IconPlus } from '../../components/icons';
 import { uid } from '../../store';
 import { today } from '../../lib/dates';
-import type { Plan, PlanSession, PlanExercise, Unit } from './lib';
-import { programPlan } from './lib';
-import { TARGETS } from './program';
+import { programPlan, programPlanB, type Plan, type PlanExercise, type PlanSession, type Unit } from './lib';
+import { TARGETS, scaleForWeek } from './program';
 import { DemoThumb } from './demos';
-import { useState } from 'react';
-import { synced } from '../../lib/synced';
+import { agoText, analyse, dayDiff, type PlanKey } from './rotation';
+import { planStartDate, restartPlan, useGymLog } from './useGymState';
+import './plan.css';
 
-const START_KEY = 'ledger-gym-start';
-const startDate = (): string => { try { const v = synced.getItem(START_KEY); if (v) return v; synced.setItem(START_KEY, today()); } catch { /* ignore */ } return today(); };
+const KIND: Record<string, string> = { workout: 'Lifting', mobility: 'Mobility', free: 'Free day' };
+const split = (t?: string) => { const i = t?.indexOf(' · ') ?? -1; return i < 0 ? [t ?? '', ''] : [t!.slice(0, i), t!.slice(i + 3)]; };
 
-const DAYS = [1, 2, 3, 4, 5, 6, 0];
-const DL: Record<number, string> = { 0: 'S', 1: 'M', 2: 'T', 3: 'W', 4: 'T', 5: 'F', 6: 'S' };
-const DN: Record<number, string> = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
+const BLURB: Record<PlanKey, { name: string; line: string }> = {
+  A: { name: 'Plan A', line: '4 lifting sessions and 2 mobility sessions in a rotating cycle, plus an optional free day.' },
+  B: { name: 'Plan B', line: 'One muscle group a day from an 8-day rotation (a rep total within a time cap), with tendon and mobility work every day.' },
+};
 
-export default function PlanTab({ plan, setPlan, onStart, onDemo, onOpenMobility }: { plan: Plan; setPlan: (p: Plan) => void; onStart: (s: PlanSession) => void; onDemo: (k: string) => void; onOpenMobility: () => void }) {
-  const [start, setStart] = useState(startDate);
-  const days = Math.floor((new Date(today().replace(/-/g, '/')).getTime() - new Date(start.replace(/-/g, '/')).getTime()) / 86400000);
-  const wk = Math.min(12, Math.max(1, Math.floor(days / 7) + 1));
-  const tgt = TARGETS[wk - 1];
-  const restart = () => { try { synced.setItem(START_KEY, today()); } catch { /* ignore */ } setStart(today()); };
+export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLog }: {
+  plan: Plan; setPlan: (p: Plan) => void; mode: PlanKey; setMode: (m: PlanKey) => void;
+  onDemo: (k: string) => void; onOpenLog: () => void;
+}) {
+  const { entries } = useGymLog();
+  const date = today();
+  const start = planStartDate(mode);
+  const week = Math.max(1, Math.floor(dayDiff(start, date) / 7) + 1);
+  const cycle = useMemo(() => plan.sessions.filter((s) => s.kind !== 'free'), [plan]);
+  const free = plan.sessions.find((s) => s.kind === 'free');
+  const an = useMemo(() => analyse(cycle.map((s) => ({ id: s.id, name: s.name })), entries, mode, date, start), [cycle, entries, mode, date, start]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [edit, setEdit] = useState(false);
+  const tgt = TARGETS[Math.min(12, week) - 1];
+
   const patch = (id: string, f: (s: PlanSession) => PlanSession) => setPlan({ sessions: plan.sessions.map((s) => (s.id === id ? f(s) : s)) });
   const patchEx = (sid: string, eid: string, p: Partial<PlanExercise>) => patch(sid, (s) => ({ ...s, exercises: s.exercises.map((e) => (e.id === eid ? { ...e, ...p } : e)) }));
-  const todayDow = new Date(today().replace(/-/g, '/')).getDay();
+  const reset = () => { if (window.confirm(`Replace Plan ${mode} with the original program? Your edits to it will be lost.`)) setPlan(mode === 'A' ? programPlan() : programPlanB()); };
+
+  const row = (s: PlanSession, i: number | null) => {
+    const st = an.statuses.find((x) => x.id === s.id);
+    const isNext = an.next === s.id;
+    const isOpen = open === s.id;
+    return (
+      <li key={s.id} className={`cy-row ${isOpen ? 'open' : ''} ${isNext ? 'next' : ''}`}>
+        <button className="cy-h" onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen}>
+          <span className="cy-i mono">{i === null ? '–' : String(i + 1).padStart(2, '0')}</span>
+          <span className="cy-main">
+            <span className="cy-name">{s.name}{isNext && <span className="cy-tag now">{an.locked ? 'locked next' : 'up next'}</span>}{st?.overdue && <span className="cy-tag warn">overdue</span>}</span>
+            <span className="cy-sub">{KIND[s.kind ?? 'workout']}{s.target ? ` · ${s.target.reps} reps in ${s.target.minutes} min` : ''}{st ? ` · ${st.neverDone ? 'not done yet' : `last ${agoText(st.daysSince)}`}` : ''}</span>
+          </span>
+          {st && <span className="cy-meter" aria-hidden title={`${st.sessionsSince} of ${an.limits.sessions} sessions, ${st.daysSince} of ${an.limits.days} days`}><i style={{ width: `${Math.min(100, st.pressure * 100)}%` }} className={st.overdue ? 'warn' : ''} /></span>}
+          <span className="cy-chev" aria-hidden>{isOpen ? '−' : '+'}</span>
+        </button>
+        {isOpen && (
+          <div className="cy-body">
+            {s.blurb && <p className="cy-blurb">{s.blurb}</p>}
+            {edit && <input className="gym-title-input display" value={s.name} onChange={(e) => patch(s.id, (x) => ({ ...x, name: e.target.value }))} aria-label="Session name" />}
+            {s.exercises.length === 0 && !edit && <div className="cy-empty">{s.kind === 'free' ? 'Your choice: home dumbbells, skills, a run or a sport.' : 'No exercises yet.'}</div>}
+            {!edit && s.exercises.length > 0 && (
+              <ol className="cy-ex">
+                {s.exercises.map((e, k) => {
+                  const [rx, extra] = split(e.text ?? (s.target ? `${Math.round(s.target.reps * (mode === 'B' ? scaleForWeek(week) : 1))} reps in ${s.target.minutes} min` : `${e.sets} × ${e.reps}${e.unit === 'sec' ? ' s' : ''}`));
+                  return (
+                    <li key={e.id}>
+                      <span className="cy-ex-i mono">{String(k + 1).padStart(2, '0')}</span>
+                      <div className="cy-ex-main"><div className="cy-ex-name">{e.name}{e.one && <span className="cy-tag">1–10</span>}</div>{e.note && <div className="cy-ex-note">{e.note}</div>}</div>
+                      <div className="cy-ex-rx"><span className="mono">{rx}</span>{extra && <span className="cy-ex-x">{extra}</span>}</div>
+                      <DemoThumb k={e.demo} onOpen={onDemo} size={44} />
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+            {edit && (
+              <>
+                {s.target && (
+                  <div className="cy-edit-row">
+                    <label className="lg-f"><span className="label">Total reps</span><input className="gym-mini" inputMode="numeric" value={s.target.reps} onChange={(ev) => patch(s.id, (x) => ({ ...x, target: { ...x.target!, reps: Number(ev.target.value.replace(/\D/g, '')) || 0 } }))} /></label>
+                    <label className="lg-f"><span className="label">Minutes</span><input className="gym-mini" inputMode="numeric" value={s.target.minutes} onChange={(ev) => patch(s.id, (x) => ({ ...x, target: { ...x.target!, minutes: Number(ev.target.value.replace(/\D/g, '')) || 0 } }))} /></label>
+                  </div>
+                )}
+                <ul className="gym-plan-ex">
+                  {s.exercises.map((e) => (
+                    <li key={e.id}>
+                      <input className="gym-input" placeholder="Exercise" value={e.name} onChange={(ev) => patchEx(s.id, e.id, { name: ev.target.value })} />
+                      <div className="gym-plan-nums">
+                        {!s.target && <><input className="gym-mini" inputMode="numeric" value={e.sets} aria-label="Sets" onChange={(ev) => patchEx(s.id, e.id, { sets: Number(ev.target.value.replace(/\D/g, '')) })} /><span className="gym-x-sep">×</span><input className="gym-mini" inputMode="numeric" value={e.reps} aria-label="Reps" onChange={(ev) => patchEx(s.id, e.id, { reps: Number(ev.target.value.replace(/\D/g, '')) })} /></>}
+                        <select className="gym-select" value={e.unit} aria-label="Unit" onChange={(ev) => patchEx(s.id, e.id, { unit: ev.target.value as Unit })}><option value="kg">weighted</option><option value="bw">bodyweight</option><option value="sec">hold (s)</option></select>
+                        <button className="gym-x" aria-label="Remove exercise" onClick={() => patch(s.id, (x) => ({ ...x, exercises: x.exercises.filter((y) => y.id !== e.id) }))}><IconClose size={16} /></button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <button className="gym-add" onClick={() => patch(s.id, (x) => ({ ...x, exercises: [...x.exercises, { id: uid(), name: '', sets: 3, reps: 5, unit: 'bw' }] }))}><IconPlus size={16} /> Add exercise</button>
+              </>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
-    <div>
-      <section className="card gym-design gym-rise">
-        <span className="label gym-design-k">Week {wk} of 12 · {tgt.phase}</span>
-        <p className="display gym-design-t">Bench {tgt.bench} kg · Deadlift {tgt.deadlift} kg</p>
-        <p className="gym-muted">{tgt.note || 'Add 2.5 kg when every set hits the top of the range with 2 reps left.'} Four workout days, two mobility days, one free day, and one easy exercise from the 1-10 list every day.</p>
-        <div className="plan-actions">
-          <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={restart}>Restart at week 1</button>
-          <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => { if (window.confirm('Replace the plan with the original program? Your edits to it will be lost.')) setPlan(programPlan()); }}>Reset to program</button>
-        </div>
-      </section>
-
-      <SectionHeader label="Week" />
-      <div className="card gym-week">
-        {DAYS.map((d) => {
-          const ss = plan.sessions.filter((s) => s.days.includes(d));
-          return (
-            <div key={d} className={`gym-week-day ${d === todayDow ? 'today' : ''}`}>
-              <span className="label">{DN[d]}</span>
-              <span className="gym-week-s">{ss.length ? ss.map((s) => s.name).join(', ') : '—'}</span>
-            </div>
-          );
-        })}
-      </div>
-
-      <SectionHeader label="Sessions" />
-      <div className="gym-sessions">
-        {plan.sessions.map((s) => (
-          <section key={s.id} className="card gym-session gym-rise">
-            <div className="gym-session-h">
-              <input className="gym-title-input display" value={s.name} onChange={(e) => patch(s.id, (x) => ({ ...x, name: e.target.value }))} aria-label="Session name" />
-              {s.kind === 'mobility'
-                ? <button className="gym-btn gym-btn-ghost" onClick={onOpenMobility}>Open mobility</button>
-                : s.kind === 'free' ? null : <button className="gym-btn gym-btn-ghost" onClick={() => onStart(s)}>Start</button>}
-            </div>
-            {s.blurb && <p className="gym-muted plan-blurb">{s.blurb}</p>}
-            <div className="gym-days" role="group" aria-label="Weekdays">
-              {DAYS.map((d) => (
-                <button key={d} className={s.days.includes(d) ? 'on' : ''} aria-pressed={s.days.includes(d)} aria-label={DN[d]}
-                  onClick={() => patch(s.id, (x) => ({ ...x, days: x.days.includes(d) ? x.days.filter((y) => y !== d) : [...x.days, d] }))}>{DL[d]}</button>
-              ))}
-            </div>
-            {s.exercises.length === 0 && <div className="gym-empty">An empty slot, waiting for its first exercise.</div>}
-            <ul className="gym-plan-ex">
-              {s.exercises.map((e) => (
-                <li key={e.id}>
-                  <div className="plan-ex-top">
-                    <DemoThumb k={e.demo} onOpen={onDemo} size={52} />
-                    <div className="plan-ex-name">
-                      <input className="gym-input" placeholder="Exercise" value={e.name} onChange={(ev) => patchEx(s.id, e.id, { name: ev.target.value })} />
-                      {(e.text || e.note) && <div className="plan-ex-text">{e.one && <span className="chip mono">one</span>}{e.text}{e.text && e.note ? ' · ' : ''}{e.note}</div>}
-                    </div>
-                  </div>
-                  <div className="gym-plan-nums">
-                    <input className="gym-mini" inputMode="numeric" value={e.sets} aria-label="Sets" onChange={(ev) => patchEx(s.id, e.id, { sets: Number(ev.target.value.replace(/\D/g, '')) })} />
-                    <span className="gym-x-sep">×</span>
-                    <input className="gym-mini" inputMode="numeric" value={e.reps} aria-label={e.unit === 'sec' ? 'Seconds' : 'Reps'} onChange={(ev) => patchEx(s.id, e.id, { reps: Number(ev.target.value.replace(/\D/g, '')) })} />
-                    <select className="gym-select" value={e.unit} aria-label="Unit" onChange={(ev) => patchEx(s.id, e.id, { unit: ev.target.value as Unit })}>
-                      <option value="kg">weighted</option><option value="bw">bodyweight</option><option value="sec">hold (s)</option>
-                    </select>
-                    <button className="gym-x" aria-label="Remove exercise" onClick={() => patch(s.id, (x) => ({ ...x, exercises: x.exercises.filter((y) => y.id !== e.id) }))}><IconClose size={16} /></button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <button className="gym-add" onClick={() => patch(s.id, (x) => ({ ...x, exercises: [...x.exercises, { id: uid(), name: '', sets: 3, reps: 5, unit: 'bw' }] }))}><IconPlus size={16} /> Add exercise</button>
-          </section>
+    <div className="cy">
+      <div className="cy-switch" role="group" aria-label="Choose your plan">
+        {(['A', 'B'] as PlanKey[]).map((k) => (
+          <button key={k} className={mode === k ? 'on' : ''} aria-pressed={mode === k} onClick={() => setMode(k)}>
+            <span className="cy-switch-n display">{BLURB[k].name}</span>
+            <span className="cy-switch-l">{BLURB[k].line}</span>
+          </button>
         ))}
       </div>
-      <button className="gym-add" onClick={() => setPlan({ sessions: [...plan.sessions, { id: uid(), name: `Session ${plan.sessions.length + 1}`, days: [], exercises: [] }] })}><IconPlus size={16} /> Add session</button>
+
+      <header className="cy-head">
+        <div className="cy-head-l">
+          <div className="label">{BLURB[mode].name} · week {mode === 'A' ? Math.min(12, week) : week}{mode === 'A' ? ` of 12 · ${tgt.phase}` : ''}</div>
+          <p className="cy-rule">No fixed weekdays. Do the one marked <b>up next</b>, or pick another. A session not done for {an.limits.sessions} sessions or {an.limits.days} days is locked in as next. One off day at most, never two in a row, and it still has minimal work.</p>
+        </div>
+        <div className="cy-head-r">
+          <div className="cy-stat"><span className="display">{an.trained7}</span><span className="label">of 7 days</span></div>
+          {mode === 'A' && <div className="cy-stat wide"><span className="display">{tgt.bench}</span><span className="label">bench kg</span></div>}
+        </div>
+      </header>
+
+      <div className="cy-label"><span className="label">The cycle · {cycle.length} sessions</span></div>
+      <ol className="cy-list">{cycle.map((s, i) => row(s, i))}</ol>
+      {free && <><div className="cy-label"><span className="label">Outside the cycle</span></div><ol className="cy-list">{row(free, null)}</ol></>}
+
+      <footer className="cy-foot">
+        <button className="gym-btn gym-btn-sm" onClick={onOpenLog}>Go to today's session</button>
+        <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => setEdit(!edit)} aria-pressed={edit}>{edit ? 'Done editing' : 'Edit plan'}</button>
+        {edit && <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => setPlan({ sessions: [...plan.sessions, { id: uid(), name: `Session ${plan.sessions.length + 1}`, days: [], kind: 'workout', exercises: [] }] })}>Add session</button>}
+        <span className="cy-sp" />
+        <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => { if (window.confirm(`Restart Plan ${mode} at week 1?`)) restartPlan(mode); }}>Restart at week 1</button>
+        <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={reset}>Reset to program</button>
+      </footer>
     </div>
   );
 }

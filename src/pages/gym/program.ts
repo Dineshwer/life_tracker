@@ -196,3 +196,65 @@ export const TARGETS: WeekTarget[] = [
   { wk: 11, phase: 'Peak', bench: '3 × 3 @ 50', deadlift: '3 × 2 @ 97.5', note: '' },
   { wk: 12, phase: 'Test week', bench: 'Work to a 3-rep max', deadlift: 'Work to a 3-rep max', note: 'Re-test everything.' },
 ];
+
+// ---------------------------------------------------------------- Plan B: 8-day rotation
+/** From the 1-10 reel: one muscle group a day, a total rep target within a time cap. Month 1 is scaled down (see scaleForWeek). */
+export interface ProgB { id: string; name: string; blurb: string; target: { minutes: number; reps: number }; tendon: 'pull' | 'push' | 'legs'; exercise: string; unit: Unit; demo?: string; note: string }
+export const PROGRAM_B: ProgB[] = [
+  { id: 'b1', name: 'Tricep day', blurb: '75 dips in 20 minutes, in any sets.', target: { minutes: 20, reps: 75 }, tendon: 'push', exercise: 'Dips', unit: 'bw', demo: 'dips', note: 'Month 1: use bench dips or a band if full dips are too hard. Stop on elbow tingling.' },
+  { id: 'b2', name: 'Back day', blurb: '150 pull-ups in 25 minutes, in any sets.', target: { minutes: 25, reps: 150 }, tendon: 'pull', exercise: 'Pull-up', unit: 'bw', demo: 'pullup', note: 'Month 1: band-assisted pull-ups, negatives and rows count. Keep reps clean.' },
+  { id: 'b3', name: 'Chest day', blurb: '300 push-ups in 30 minutes, in any sets.', target: { minutes: 30, reps: 300 }, tendon: 'push', exercise: 'Push-up', unit: 'bw', demo: 'pushup', note: 'Month 1: incline push-ups when the sets get sloppy. Short rests, steady pace.' },
+  { id: 'b4', name: 'Quad day', blurb: '250 squats in 25 minutes, in any sets.', target: { minutes: 25, reps: 250 }, tendon: 'legs', exercise: 'Goblet squat', unit: 'bw', demo: 'goblet', note: 'Bodyweight or a light weight. Slow 3 s lowering on some reps is great for the knees.' },
+  { id: 'b5', name: 'Upper back day', blurb: '240 rows in 30 minutes, in any sets.', target: { minutes: 30, reps: 240 }, tendon: 'pull', exercise: 'Inverted row', unit: 'bw', demo: 'inv_row', note: 'Month 1: bend the knees to make rows easier. Squeeze the shoulder blades together.' },
+  { id: 'b6', name: 'Shoulder day', blurb: '120 pike push-ups in 15 minutes, in any sets.', target: { minutes: 15, reps: 120 }, tendon: 'push', exercise: 'Pike push-up', unit: 'bw', demo: 'pike_pushup', note: 'Month 1: keep the hips high and the head between the arms. Feet-on-floor version.' },
+  { id: 'b7', name: 'Hamstring day', blurb: '150 RDLs in 15 minutes, in any sets.', target: { minutes: 15, reps: 150 }, tendon: 'legs', exercise: 'Romanian deadlift', unit: 'kg', demo: 'rdl', note: 'Light dumbbells or a bar. Hinge at the hips, keep the back flat.' },
+  { id: 'b8', name: 'Glute day', blurb: '200 split squats in 20 minutes, in any sets.', target: { minutes: 20, reps: 200 }, tendon: 'legs', exercise: 'Split squat', unit: 'bw', demo: 'split_squat', note: 'Count each leg. Hold the wall or a rail for balance in month 1.' },
+];
+
+/** Month 1 is about half the reel's totals, building to the full target. Week 5 onward is 100%. */
+export const scaleForWeek = (week: number): number => (week <= 1 ? 0.5 : week === 2 ? 0.6 : week === 3 ? 0.7 : week === 4 ? 0.8 : 1);
+
+const T = 'Tendon';
+const TENDON: Record<'pull' | 'push' | 'legs', MobItem[]> = {
+  pull: [
+    { name: 'Dead hang', dose: '2 × 30–45 s', demo: 'bar_hang', src: T, note: 'Relaxed shoulders, not a max effort.' },
+    { name: 'Fingertip hang', dose: '3 × 10–15 s', demo: 'finger_hang', src: T, note: 'Build the grip tendons slowly.' },
+    { name: 'Mid-range pull-up hold', dose: '3 × 15 s', demo: 'pullup', src: T, note: 'About 60–70% effort, elbows bent at 90°.' },
+    { name: 'Slow wrist curls', dose: '2 × 15', demo: 'wrist_prep', src: T, note: 'Light weight, 3 s lowering.' },
+  ],
+  push: [
+    { name: 'Wrist prep', dose: '2 min', demo: 'wrist_prep', src: T, note: 'Circles, palm lifts and finger extensions.' },
+    { name: 'Push-up bottom hold', dose: '3 × 15 s', demo: 'pushup', src: T, note: 'Hold at the bottom, elbows about 45°. Stop on tingling.' },
+    { name: 'Band external rotation', dose: '2 × 12', src: T, note: 'Elbow at the side, slow and controlled.' },
+    { name: 'Pike hold', dose: '3 × 15 s', demo: 'pike_pushup', src: T, note: 'Shoulder and wrist tendon work.' },
+  ],
+  legs: [
+    { name: 'Wall squat hold (with a band)', dose: '3 × 30–45 s', src: T, note: 'Spanish squat for the patellar tendon. Easy, not a max effort.' },
+    { name: 'Tibialis raise', dose: '2 × 15', src: T, note: 'Back against a wall, lift the toes.' },
+    { name: 'Slow calf raise', dose: '2 × 12', demo: 'calf', src: T, note: '3 s lowering for the Achilles.' },
+    { name: 'Hamstring bridge hold', dose: '3 × 20 s', demo: 'glute_bridge', src: T },
+    { name: 'Nordic lowering', dose: '2 × 3–4', demo: 'nordic', src: T, note: 'From week 3. Slow lowering only.' },
+  ],
+};
+const PRE: MobItem[] = [
+  { name: 'Cat-cow', dose: '10 slow reps', demo: 'cat_cow', src: 'Before' },
+  { name: 'Hip 90/90 transitions', dose: '8 each way', demo: 'hip_9090', src: 'Before', note: 'Stay in a range you control.' },
+  { name: 'Thoracic rotation (open book)', dose: '8 each side', demo: 'thoracic_rot', src: 'Before' },
+  { name: 'Hand walkouts', dose: '2 × 6', demo: 'walkout', src: 'Before' },
+  { name: 'Hamstring lunges', dose: '2 × 6 each side', demo: 'hamstring_lunge', src: 'Before' },
+  { name: 'Deep squat hold at the wall', dose: '60 s', demo: 'deep_squat_wall', src: 'Before' },
+];
+const POST: MobItem[] = [
+  { name: 'Hip flexor stretch with glute squeeze', dose: '45 s each side', demo: 'hip_flexor', src: 'After', note: 'For the anterior pelvic tilt.' },
+  { name: 'Lengthened glute work', dose: '2 × 8 each side', demo: 'lengthened_glute', src: 'After' },
+  { name: 'Toe-tuck sit and crawling', dose: '2 × 30 s', demo: 'toe_tuck', src: 'After' },
+  { name: 'Glute bridge', dose: '2 × 12', demo: 'glute_bridge', src: 'After' },
+  { name: 'Dead bug', dose: '2 × 8 each side', demo: 'dead_bug', src: 'After', note: 'Keep the lower back flat to the floor.' },
+  { name: 'Pigeon pose', dose: '60–90 s each side', demo: 'pigeon', src: 'After' },
+  { name: 'Chest and shoulder stretch', dose: '45 s', demo: 'chest_stretch', src: 'After' },
+  { name: 'Bar hang', dose: '30–60 s', demo: 'bar_hang', src: 'After', note: 'Decompresses the spine.' },
+];
+/** The daily tendon + mobility block for a Plan B day: warm-up mobility, the day's tendon work, then the after-stretch. About 25 minutes. */
+export function routineForB(sessionId: string, tendon: 'pull' | 'push' | 'legs'): MobRoutine {
+  return { id: `bt-${sessionId}`, name: 'Tendon and mobility', when: 'Every day', minutes: 25, blurb: 'Not optional. Mobility first, then the day\'s tendon work, then the after-stretch. Easy effort: 60–70%, never all-out. Stop on pain or tingling.', items: [...PRE, ...TENDON[tendon], ...POST] };
+}

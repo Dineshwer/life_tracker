@@ -44,20 +44,30 @@ test.describe('gym: empty account', () => {
     expect(await page.locator('.main').innerText()).not.toMatch(/NaN|undefined|Infinity/);
     expect(w.errors).toEqual([]);
   });
-  test('free day (Saturday) and mobility day (Wednesday) render', async ({ page }) => {
+  test('up next is the first session, whatever the weekday', async ({ page }) => {
     await open(page, '/gym', SAT);
+    await expect(page.locator('.rot .label').first()).toContainText('up next');
+    await expect(page.locator('.rot-name')).toHaveText('Push');
+    await expect(page.locator('.gym-hero-title')).toHaveText('Push');
+  });
+  test('the free day can be picked from the menu and takes an added exercise', async ({ page }) => {
+    await open(page, '/gym', SAT);
+    await page.getByRole('button', { name: 'Pick a different session' }).click();
+    await page.locator('.rot-opt', { hasText: 'Free day' }).click();
     await expect(page.locator('.gym-hero-title')).toHaveText('Free day');
-    await expect(page.getByText('Nothing planned for today.')).toBeVisible();
+    await expect(page.getByText('Nothing planned for this session.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Finish workout' })).toBeDisabled();
-    // an exercise can still be added on a free day
     await page.getByPlaceholder('Exercise name').fill('Run');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('.acc-row')).toHaveCount(1);
-    const p2 = await page.context().newPage();
-    await p2.clock.setFixedTime(new Date(`${WED}T10:00:00`));
-    await p2.goto('/gym?skin=canopy&mode=dark');
-    await expect(p2.locator('.gym-hero-title')).toContainText('Mobility');
-    await expect(p2.locator('.acc-group').first().locator('.acc-row').first()).toBeVisible();
+  });
+  test('a mobility session shows its drills as rows', async ({ page }) => {
+    await open(page, '/gym', WED);
+    await page.getByRole('button', { name: 'Pick a different session' }).click();
+    await page.locator('.rot-opt', { hasText: 'Mobility: hips and back' }).click();
+    await expect(page.locator('.gym-hero-title')).toContainText('Mobility');
+    await expect(page.locator('.acc-group').first().locator('.acc-row').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Finish workout' })).toHaveCount(0);
   });
 });
 
@@ -236,7 +246,9 @@ test.describe('gym: add / skip / remove / reload plan', () => {
     await page.getByRole('button', { name: 'Save this list to the plan' }).click();
     await expect(page.getByRole('status')).toContainText('Saved to your plan');
     await tab(page, 'Plan');
-    await expect(page.locator('.gym-session', { has: page.locator('input[value="Push"]') }).locator('.gym-plan-ex > li')).toHaveCount(8);
+    const push = page.locator('.cy-row', { has: page.locator('.cy-name', { hasText: /^Push/ }) });
+    await push.locator('.cy-h').click();
+    await expect(push.locator('.cy-ex > li')).toHaveCount(8);
     await tab(page, 'Log');
     page.once('dialog', (d) => d.dismiss());
     await page.getByRole('button', { name: "Reload today's plan" }).click();
@@ -248,29 +260,47 @@ test.describe('gym: add / skip / remove / reload plan', () => {
 });
 
 test.describe('gym: plan tab', () => {
-  test('week header, day toggles, add and remove exercise, add session, reset', async ({ page }) => {
+  const rowOf = (page: Page, name: RegExp) => page.locator('.cy-row', { has: page.locator('.cy-name', { hasText: name }) });
+  test('plan switch, the cycle list, add and remove exercise, add session, reset', async ({ page }) => {
     const w = watch(page); await open(page); await tab(page, 'Plan');
-    await expect(page.locator('.gym-design-k')).toContainText('Week 1 of 12');
-    const push = page.locator('.gym-session').first();
-    await push.getByRole('button', { name: 'Sat' }).click();
-    await expect(push.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.cy-head .label').first()).toContainText('Plan A · week 1 of 12');
+    await expect(page.locator('.cy-list').first().locator('.cy-row')).toHaveCount(6); // the cycle
+    await expect(page.locator('.cy-row.next .cy-tag.now')).toHaveText('up next');
+    await page.getByRole('button', { name: 'Edit plan' }).click();
+    const push = rowOf(page, /^Push/);
+    await push.locator('.cy-h').click();
+    await expect(push.locator('.gym-plan-ex > li')).toHaveCount(9);
     await push.getByRole('button', { name: 'Add exercise' }).click();
     await expect(push.locator('.gym-plan-ex > li')).toHaveCount(10);
     await push.locator('.gym-plan-ex > li').last().getByLabel('Remove exercise').click();
     await expect(push.locator('.gym-plan-ex > li')).toHaveCount(9);
     await page.getByRole('button', { name: 'Add session' }).click();
-    await expect(page.locator('.gym-session')).toHaveCount(8);
+    await expect(page.locator('.cy-row')).toHaveCount(8); // 7 in the cycle + the free day
     await page.reload(); await tab(page, 'Plan');
-    await expect(page.locator('.gym-session')).toHaveCount(8); // persisted
+    await expect(page.locator('.cy-row')).toHaveCount(8); // persisted
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Reset to program' }).click();
-    await expect(page.locator('.gym-session')).toHaveCount(7);
+    await expect(page.locator('.cy-row')).toHaveCount(7); // 6 in the cycle + the free day
+    expect(w.errors).toEqual([]);
+  });
+  test('switching to Plan B shows the 8-day rotation and logs a rep total', async ({ page }) => {
+    const w = watch(page); await open(page); await tab(page, 'Plan');
+    await page.getByRole('button', { name: /Plan B/ }).first().click();
+    await expect(page.locator('.cy-list').first().locator('.cy-row')).toHaveCount(8);
+    await expect(page.locator('.cy-row.next .cy-name')).toContainText('Tricep day');
+    await tab(page, 'Log');
+    await expect(page.locator('.gym-hero-title')).toHaveText('Tricep day');
+    const r = await openRow(page, 'Dips');
+    await expect(r.locator('.tot-num')).toContainText('/ 38 reps'); // month 1 is scaled to about half of 75
+    await r.getByRole('button', { name: 'Log set' }).click();
+    await expect(r.locator('.tot-num')).toContainText('3');
+    await expect(page.locator('.lg-block')).toBeVisible(); // the daily tendon and mobility block
     expect(w.errors).toEqual([]);
   });
   test('week number follows the start date, capped at 12', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ledger-gym-start', '2026-01-01'));
     await open(page); await tab(page, 'Plan');
-    await expect(page.locator('.gym-design-k')).toContainText('Week 12 of 12');
+    await expect(page.locator('.cy-head .label').first()).toContainText('week 12 of 12');
     // the start date is a synced preference now: set it in the store (applied at the next load so the old page's flush cannot overwrite it)
     await page.addInitScript(() => {
       try {
@@ -282,23 +312,73 @@ test.describe('gym: plan tab', () => {
       } catch { /* */ }
     });
     await page.reload(); await tab(page, 'Plan');
-    await expect(page.locator('.gym-design-k')).toContainText('Week 1 of 12');
+    await expect(page.locator('.cy-head .label').first()).toContainText('week 1 of 12');
   });
-  test('Start from plan keeps a single workout for today', async ({ page }) => {
-    await open(page); await tab(page, 'Plan');
-    await page.locator('.gym-session').first().getByRole('button', { name: 'Start' }).click();
-    await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+  test('logging, reloading and logging again keeps a single workout for today', async ({ page }) => {
+    await open(page);
+    const r = await openRow(page, 'Flying push-up power reps');
+    await logBtn(r).click();
+    await page.reload();
+    const r2 = await openRow(page, 'Flying push-up power reps');
+    await logBtn(r2).click();
     expect((await store(page)).workouts.filter((x: { date: string }) => x.date === MON)).toHaveLength(1);
   });
   test('zeroing sets/reps in the plan does not crash Log', async ({ page }) => {
     const w = watch(page); await open(page); await tab(page, 'Plan');
-    const li = page.locator('.gym-session').first().locator('.gym-plan-ex > li').first();
+    await page.getByRole('button', { name: 'Edit plan' }).click();
+    const push = rowOf(page, /^Push/);
+    await push.locator('.cy-h').click();
+    const li = push.locator('.gym-plan-ex > li').first();
     await li.getByLabel('Sets').fill('0'); await li.getByLabel('Reps').fill('');
     await tab(page, 'Log');
     await page.reload();
     await expect(page.locator('.acc-row').first()).toBeVisible();
     expect(await page.locator('.main').innerText()).not.toMatch(/NaN|Infinity/);
     expect(w.errors).toEqual([]);
+  });
+});
+
+test.describe('gym: rotation', () => {
+  const iso = (n: number) => new Date(Date.parse(`${MON}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const seedLog = (page: Page, entries: unknown[], extra: Record<string, string> = {}) =>
+    page.addInitScript(([e, x]) => { localStorage.setItem('ledger-gym-log', JSON.stringify(e)); for (const [k, v] of Object.entries(x as Record<string, string>)) localStorage.setItem(k, v); }, [entries, extra] as const);
+  test('a skipped session stays next', async ({ page }) => {
+    await seedLog(page, [{ date: iso(-2), plan: 'A', session: 'p1', kind: 'full' }, { date: iso(-1), plan: 'A', session: 'p2', kind: 'full' }]);
+    await open(page);
+    await expect(page.locator('.rot-name')).toHaveText('Mobility: hips and back');
+  });
+  test('a session not done for 15 days is locked as next and the others cannot be picked', async ({ page }) => {
+    const rec = [{ date: iso(-15), plan: 'A', session: 'p2', kind: 'full' }, { date: iso(-6), plan: 'A', session: 'p1', kind: 'full' }, { date: iso(-5), plan: 'A', session: 'p3', kind: 'full' }, { date: iso(-4), plan: 'A', session: 'p4', kind: 'full' }, { date: iso(-3), plan: 'A', session: 'p5', kind: 'full' }, { date: iso(-2), plan: 'A', session: 'p0', kind: 'full' }];
+    await seedLog(page, rec, { 'ledger-gym-start': iso(-20) });
+    await open(page);
+    await expect(page.locator('.rot-name')).toHaveText('Pull');
+    await expect(page.locator('.rot-locked')).toContainText('Overdue, locked in');
+    await page.getByRole('button', { name: 'Pick a different session' }).click();
+    await expect(page.locator('.rot-opt', { hasText: 'Push' }).first()).toBeDisabled();
+    await expect(page.locator('.rot-opt', { hasText: 'Pull' }).first()).toBeEnabled();
+  });
+  test('one off day is allowed, never two in a row, and it still has minimal work', async ({ page }) => {
+    await seedLog(page, [{ date: iso(-1), plan: 'A', session: 'p1', kind: 'full' }]);
+    await open(page);
+    await page.getByRole('button', { name: 'Take my off day' }).click();
+    await expect(page.locator('.lg-minimal')).toContainText('Minimal work today');
+    await expect(page.locator('.acc-row').first()).toBeVisible(); // the tendon and mobility drills
+    await page.getByRole('button', { name: /Undo, I'll train today/ }).click();
+    await expect(page.locator('.gym-hero-title')).toHaveText('Pull');
+  });
+  test('the day after an off day must be a full session', async ({ page }) => {
+    await seedLog(page, [{ date: iso(-1), plan: 'A', session: 'p1', kind: 'off' }]);
+    await open(page);
+    await expect(page.locator('.rot-note')).toContainText('Full session today');
+    await expect(page.getByRole('button', { name: 'Take my off day' })).toHaveCount(0);
+  });
+  test('logging a set records the session and moves the rotation on', async ({ page }) => {
+    await open(page);
+    const r = await openRow(page, 'Flying push-up power reps');
+    await logBtn(r).click();
+    await page.reload();
+    await expect(page.locator('.rot .label').first()).toContainText("today's session");
+    await expect(page.locator('.rot-sub').first()).toContainText('Next up: Pull');
   });
 });
 
@@ -390,8 +470,8 @@ test.describe('gym: robustness with old or odd stored data', () => {
     await expect(page.locator('.acc-row')).toHaveCount(1);
     expect(w.errors).toEqual([]);
   });
-  test('a workout stored from another plan session is rebuilt from today\'s plan, logged sets kept', async ({ page }) => {
-    await open(page, '/gym', MON, { workouts: [{ id: 'o1', date: MON, name: 'Pull', planId: 'p2', queue: [{ id: 'q', name: 'Pull-up', sets: 5, reps: 2, unit: 'bw' }], sets: [{ id: 's1', exercise: 'Odd one', reps: 5, weight: 0, unit: 'bw' }] }] });
+  test('a workout stored with an unknown session is rebuilt from today\'s session, logged sets kept', async ({ page }) => {
+    await open(page, '/gym', MON, { workouts: [{ id: 'o1', date: MON, name: 'Pull', planId: 'old-plan-id', queue: [{ id: 'q', name: 'Pull-up', sets: 5, reps: 2, unit: 'bw' }], sets: [{ id: 's1', exercise: 'Odd one', reps: 5, weight: 0, unit: 'bw' }] }] });
     await expect(page.locator('.gym-hero-title')).toHaveText('Push');
     await expect(page.locator('.acc-row', { hasText: 'Odd one' })).toBeVisible();
   });
@@ -430,11 +510,15 @@ test.describe('gym: demos (GIFs)', () => {
 test.describe('gym: mobility tab and drills', () => {
   test('ticking drills persists for the day and awards XP once', async ({ page }) => {
     await open(page, '/gym', WED);
+    await page.getByRole('button', { name: 'Pick a different session' }).click();
+    await page.locator('.rot-opt', { hasText: 'Mobility: hips and back' }).click();
     const first = page.locator('.acc-group').first().locator('.acc-row').first();
     await expect(first.locator('.acc-body')).toBeVisible();
     await first.getByRole('button', { name: /Done, next|Undo/ }).click();
     await expect(first).toHaveClass(/done/);
     await page.reload();
+    await page.getByRole('button', { name: 'Pick a different session' }).click();
+    await page.locator('.rot-opt', { hasText: 'Mobility: hips and back' }).click();
     await expect(page.locator('.acc-group').first().locator('.acc-row').first()).toHaveClass(/done/);
   });
   test('mobility tab toggles and counts', async ({ page }) => {

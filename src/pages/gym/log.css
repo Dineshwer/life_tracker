@@ -61,3 +61,51 @@
   .lg-set { grid-template-columns: 22px minmax(0, 1fr); }
   .lg-set .lg-log { grid-column: 1 / -1; }
 }
+
+/* ---------- rotation header ---------- */
+.rot { padding: 20px; display: grid; gap: 12px; }
+.rot-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.rot-name { font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.08; margin-top: 4px; }
+.rot-sub { color: var(--muted); font-size: .84rem; }
+.rot-tally { display: grid; justify-items: end; gap: 2px; }
+.rot-tally .display { font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.rot-note { font-size: .86rem; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-control); line-height: 1.45; }
+.rot-locked { border-color: var(--danger, #c0766a); background: color-mix(in srgb, var(--danger, #c0766a) 9%, transparent); }
+.rot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rot-picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.rot-opt { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control); background: none; }
+.rot-opt:hover:not(:disabled) { border-color: var(--body); }
+.rot-opt.on { border-color: var(--body); background: color-mix(in srgb, var(--body) 7%, transparent); }
+.rot-opt:disabled { opacity: .45; cursor: not-allowed; }
+.rot-opt-main { display: grid; gap: 2px; min-width: 0; }
+.rot-opt-name { font-weight: 600; font-size: .95rem; }
+.rot-opt-sub { font-size: .74rem; color: var(--muted); }
+.rot-opt-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.rot-tag { font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); }
+.rot-tag.warn { border-color: var(--danger, #c0766a); color: var(--danger, #c0766a); }
+.rot-meter { height: 3px; background: var(--line); border-radius: 2px; margin: 4px 2px 0; overflow: hidden; }
+.rot-meter i { display: block; height: 100%; background: color-mix(in srgb, var(--body) 70%, transparent); }
+.rot-meter i.warn { background: var(--danger, #c0766a); }
+
+/* ---------- Plan B: rep total ---------- */
+.tot-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.tot-num { display: flex; align-items: baseline; gap: 10px; }
+.tot-num .display { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.tot-of { color: var(--muted); font-size: .9rem; }
+.tot-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 10px 0 12px; }
+.tot-bar i { display: block; height: 100%; background: var(--body); transition: width .3s var(--ease); }
+.tot-timer { display: flex; align-items: center; gap: 10px; }
+.tot-clock { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.tot-clock.zero { color: var(--danger, #c0766a); }
+
+/* ---------- minimal day, tendon block, skill add-on ---------- */
+.lg-minimal { padding: 20px; display: grid; gap: 12px; }
+.lg-minimal-one { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-control); }
+.lg-one-link { text-decoration: none; display: inline-flex; align-items: center; }
+.lg-block { display: grid; gap: 8px; }
+.lg-block-note { font-size: .84rem; color: var(--muted); padding: 0 2px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.lg-skill-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lg-skill-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.lg-skill-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control); }
+.lg-skill-main { display: grid; gap: 2px; min-width: 0; }
+.lg-skill-gate { font-size: .74rem; }

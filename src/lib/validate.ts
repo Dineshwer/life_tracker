@@ -84,7 +84,7 @@ const SCHEMAS: Record<string, Schema> = {
     id: ID, date: D, name: S(200), notes: opt(S(MAX_TEXT)), planId: opt(S(MAX_ID)),
     sets: arrOf((s) => isObj(s) && idOk(s.id) && str(s.exercise, 200) && num(s.reps, 0, 100_000) && num(s.weight, 0, 100_000) && UNIT(s.unit) && opt(S())(s.note), 1000),
     queue: opt(arrOf((q) => isObj(q) && idOk(q.id) && str(q.name, 200) && num(q.sets, 0, 1000) && num(q.reps, 0, 100_000) && UNIT(q.unit)
-      && opt(S())(q.demo) && opt(S(MAX_TEXT))(q.text) && opt(S(MAX_TEXT))(q.note) && opt(bool)(q.skipped), 500)),
+      && opt(S())(q.demo) && opt(S(MAX_TEXT))(q.text) && opt(S(MAX_TEXT))(q.note) && opt(bool)(q.skipped) && opt(N(1, 1_000_000))(q.total) && opt(N(1, 1000))(q.minutes), 500)),
   },
   body: { id: ID, date: D, weightKg: opt(N(1, 1000)), measurements: opt(recOf((x) => num(x, 0, 10_000))), photo: opt(S(MAX_PHOTO)) },
   journal: { id: ID, date: D, body: S(MAX_TEXT), kind: E('daily', 'weekly'), mood: opt(E(1, 2, 3, 4, 5)), energy: opt(E(1, 2, 3, 4, 5)) },

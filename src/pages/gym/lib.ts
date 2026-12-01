@@ -1,6 +1,6 @@
 import type { Workout, WorkoutSet, BodyEntry, QueueItem } from '../../types';
 import { fromISO } from '../../lib/dates';
-import { PROGRAM } from './program';
+import { PROGRAM, PROGRAM_B } from './program';
 import { synced } from '../../lib/synced';
 
 export type Unit = WorkoutSet['unit'];
@@ -98,14 +98,19 @@ export const bodyWeightSeries = (body: BodyEntry[]) =>
 
 // ---- plan (local to this page) ----
 export interface PlanExercise { id: string; name: string; sets: number; reps: number; unit: Unit; /** demo key into public/demos/manifest.json */ demo?: string; /** prescription text, e.g. "4 × 5 · start ~35 kg" */ text?: string; note?: string; one?: boolean }
-export interface PlanSession { id: string; name: string; days: number[]; exercises: PlanExercise[]; kind?: 'workout' | 'mobility' | 'free'; blurb?: string }
+export interface PlanSession { id: string; name: string; days: number[]; exercises: PlanExercise[]; kind?: 'workout' | 'mobility' | 'free'; blurb?: string; /** Plan B: reps to reach within a time cap */ target?: { minutes: number; reps: number }; /** Plan B: which joints the day's tendon block loads */ tendon?: 'pull' | 'push' | 'legs' }
 export interface Plan { sessions: PlanSession[] }
 const PLAN_KEY = 'ledger-gym-plan';
 const uidp = () => Math.random().toString(36).slice(2, 10);
 
 /** Copy a plan session's exercises into a fresh, editable list for today. */
-export const queueFrom = (s?: { exercises: PlanExercise[] }): QueueItem[] =>
-  (s?.exercises ?? []).filter((e) => e.name.trim()).map((e) => ({ id: uidp(), name: e.name, sets: Math.max(1, e.sets), reps: e.reps, unit: e.unit, demo: e.demo, text: e.text, note: e.note }));
+export const queueFrom = (s?: { exercises: PlanExercise[]; target?: { minutes: number; reps: number } }, scale = 1): QueueItem[] =>
+  (s?.exercises ?? []).filter((e) => e.name.trim()).map((e) => {
+    const base: QueueItem = { id: uidp(), name: e.name, sets: Math.max(1, e.sets), reps: e.reps, unit: e.unit, demo: e.demo, text: e.text, note: e.note };
+    if (!s?.target) return base;
+    const total = Math.max(1, Math.round(s.target.reps * scale));
+    return { ...base, total, minutes: s.target.minutes, text: scale < 1 ? `${total} reps in ${s.target.minutes} min · full target ${s.target.reps}` : `${total} reps in ${s.target.minutes} min` };
+  });
 
 /** The 7-day program (see program.ts / GYM_PLAN.md). */
 export const programPlan = (): Plan => ({
@@ -114,19 +119,28 @@ export const programPlan = (): Plan => ({
     exercises: d.exercises.map((e) => ({ id: uidp(), name: e.name, sets: e.sets, reps: e.reps, unit: e.unit, demo: e.demo, text: e.text, note: e.note, one: e.one })),
   })),
 });
+/** Plan B: the 8-day rotation (one muscle group a day, a rep total within a time cap). */
+export const programPlanB = (): Plan => ({
+  sessions: PROGRAM_B.map((d) => ({
+    id: d.id, name: d.name, days: [], kind: 'workout', blurb: d.blurb, target: d.target, tendon: d.tendon,
+    exercises: [{ id: uidp(), name: d.exercise, sets: 1, reps: d.target.reps, unit: d.unit, demo: d.demo, note: d.note }],
+  })),
+});
 export const defaultPlan = programPlan;
-export function loadPlan(): Plan {
+export type PlanKeyName = 'A' | 'B';
+const keyFor = (k: PlanKeyName) => (k === 'A' ? PLAN_KEY : 'ledger-gym-planB');
+export function loadPlan(which: PlanKeyName = 'A'): Plan {
   try {
-    const raw = synced.getItem(PLAN_KEY);
+    const raw = synced.getItem(keyFor(which));
     if (raw) {
       const p = JSON.parse(raw) as Plan;
       // the old empty placeholder plan (no exercises anywhere) is replaced by the program; anything the user edited is kept
       if (Array.isArray(p.sessions) && p.sessions.some((s) => s.exercises.length > 0)) return p;
     }
   } catch { /* ignore */ }
-  return programPlan();
+  return which === 'A' ? programPlan() : programPlanB();
 }
-export function savePlan(p: Plan) { try { synced.setItem(PLAN_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
+export function savePlan(p: Plan, which: PlanKeyName = 'A') { try { synced.setItem(keyFor(which), JSON.stringify(p)); } catch { /* ignore */ } }
 
 /** Downscale an image file to a JPEG data URL (max 800px, quality 0.7). */
 export function downscale(file: File, max = 800, quality = 0.7): Promise<string> {

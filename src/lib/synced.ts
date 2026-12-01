@@ -8,7 +8,7 @@ import { useStore, flushStoreWrites } from '../store';
 
 /** keys (or prefixes) that belong to the user and must be synced */
 export const SYNCED_KEYS = [
-  'ledger-cardio', 'ledger-gym-plan', 'ledger-gym-start', 'ledger-gym-skills', 'ledger-habit-view', 'lt-journal-serif',
+  'ledger-cardio', 'ledger-gym-plan', 'ledger-gym-start', 'ledger-gym-skills', 'ledger-gym-planB', 'ledger-gym-startB', 'ledger-gym-mode', 'ledger-gym-log', 'ledger-gym-pick', 'ledger-habit-view', 'lt-journal-serif',
   'ledger-feed-hidden', 'ledger-ht-topics', 'ledger-feed-tab', 'ledger-avatar-seen',
 ];
 export const SYNCED_PREFIXES = ['ledger-mobility-'];

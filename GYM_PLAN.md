@@ -155,3 +155,35 @@ Common benchmarks, to be fine-tuned. The app shows a level name per lift.
 - Squat and overhead press starting weights are found in week 1.
 - Muscle-up needs a bar you can swing on (gym bar).
 - Confirm the Fri/Sat order.
+
+
+---
+
+## Update: two plans, a rotating cycle, and the daily tendon block (built)
+
+### The two plans (switch in Gym -> Plan)
+- **Plan A** (the program above): a cycle of 6 sessions: Push, Pull, Mobility (hips and back), Deadlift + legs, Upper pump + skills, Mobility (shoulders and spine). The free day sits outside the cycle.
+- **Plan B**: an 8-day rotation from the 1-10 reel. One muscle group a day, a rep total within a time cap, in any sets:
+  Tricep (dips) 75 reps / 20 min, Back (pull-ups) 150 / 25, Chest (push-ups) 300 / 30, Quad (squats) 250 / 25, Upper back (rows) 240 / 30, Shoulder (pike push-ups) 120 / 15, Hamstring (RDLs) 150 / 15, Glute (split squats) 200 / 20.
+  Month 1 is scaled down: 50% in week 1, then 60%, 70%, 80%, and 100% from week 5. Easier versions count in month 1.
+- Each plan keeps its own place in its cycle and its own start date. Switching deletes nothing.
+
+### The rotation (no fixed weekdays)
+- **Up next** is the session done the longest ago (never done = oldest, ties follow the cycle order). A skipped session stays next. A session you picked instead moves to the back.
+- **Overdue and locked**: a session not done for 2 cycles of sessions (12 in Plan A, 16 in Plan B) or for 2 cycles + 3 calendar days (15 days in Plan A, 19 in Plan B), whichever comes first, becomes the next session and nothing else can be picked. The most overdue goes first. The free day and the skill add-on are exempt.
+- **One off day at most**: never two in a row. An off day still has minimal work (the tendon and mobility primer plus one easy exercise for about 10 minutes), does not move the cycle, and the day after it must be a full session.
+- **"Can't today"** (pain, travel) counts as an off day, keeps a locked session next, and asks for confirmation if yesterday was already an off day.
+- A session counts as done when you log its first set (or tick half of a mobility session's drills). The "trained in the last 7 days" tally counts any day with a session, an off day, or the free day.
+- The rules live in `src/pages/gym/rotation.ts` and are unit-tested in `tests/unit/gymRotation.test.ts`.
+
+### Plan B: tendon and mobility every day (not optional, about 25 minutes)
+1. **Before** (mobility): cat-cow, hip 90/90 transitions, thoracic rotation, hand walkouts, hamstring lunges, deep squat hold.
+2. **Tendon work matched to the day** (about 60-70% effort, never all-out):
+   - Pull days (back, upper back): dead hang, fingertip hang, mid-range pull-up hold, slow wrist curls.
+   - Push days (chest, tricep, shoulder): wrist prep, push-up bottom hold, band external rotation, pike hold.
+   - Leg days (quad, hamstring, glute): wall squat hold with a band, tibialis raise, slow calf raise, hamstring bridge hold, Nordic lowering (from week 3).
+3. **After** (static mobility): hip flexor stretch with a glute squeeze, lengthened glute work, toe-tuck sit and crawling, glute bridge, dead bug, pigeon pose, chest and shoulder stretch, bar hang.
+The block is a default aimed at the hips, pelvic tilt and back. It is reweighted when the assessment results are known (the assessment is done outside the app).
+
+### Skills
+An optional add-on in the Log tab on any day (either plan, from day 1): pick a skill and its current ladder step is added to today's list. Progress is tracked in the Skills tab. It is never forced.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../../store';
 import { today } from '../../lib/dates';
-import { MOBILITY } from './program';
+import { MOBILITY, type MobRoutine } from './program';
 import { DemoBody } from './demos';
 import { synced } from '../../lib/synced';
 
@@ -9,8 +9,8 @@ const key = (d: string) => `ledger-mobility-${d}`;
 const read = (d: string): string[] => { try { return JSON.parse(synced.getItem(key(d)) ?? '[]'); } catch { return []; } };
 
 /** Mobility drills as expandable rows. Open one, see how to do it, tick it. Shares progress with the Mobility tab. */
-export default function DrillRows({ routineId, openId, setOpenId }: { routineId: string; openId: string | null | undefined; setOpenId: (id: string | null | undefined) => void }) {
-  const r = MOBILITY.find((x) => x.id === routineId) ?? MOBILITY[0];
+export default function DrillRows({ routineId, routine, openId, setOpenId, onProgress }: { routineId?: string; routine?: MobRoutine; openId: string | null | undefined; setOpenId: (id: string | null | undefined) => void; onProgress?: (done: number, total: number) => void }) {
+  const r = routine ?? MOBILITY.find((x) => x.id === routineId) ?? MOBILITY[0];
   const d = today();
   const [done, setDone] = useState<string[]>(() => read(d));
   const addXP = useStore((s) => s.addXP);
@@ -21,6 +21,7 @@ export default function DrillRows({ routineId, openId, setOpenId }: { routineId:
 
   const set = (arr: string[]) => {
     setDone(arr); try { synced.setItem(key(d), JSON.stringify(arr)); } catch { /* ignore */ }
+    onProgress?.(r.items.filter((_, j) => arr.includes(did(j))).length, r.items.length);
     const full = r.items.every((_, j) => arr.includes(did(j)));
     const ref = `mob:${r.id}:${d}`;
     if (full && !xp.some((e) => e.ref === ref)) addXP({ date: d, stat: 'body', amount: r.minutes >= 30 ? 20 : 8, reason: `${r.name} done`, ref });
