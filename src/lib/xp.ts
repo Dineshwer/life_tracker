@@ -17,10 +17,12 @@ export function levelFromXP(totalRaw: number): LevelInfo {
   return { level, into: rest, need, pct: rest / need, total };
 }
 
+/** XP per stat, floored at 0 at every step (in date order, a day's gains before its penalties): penalties can take a
+    stat down to 0 but never into debt, so XP earned after a bad stretch always counts. */
 export function sumByStat(events: XPEvent[]): Record<Stat, number> {
   const out: Record<Stat, number> = { body: 0, mind: 0, skill: 0, discipline: 0 };
-  for (const e of events) out[e.stat] += e.amount;
-  for (const s of STATS) out[s] = Math.max(0, out[s]);
+  const sorted = [...events].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount));
+  for (const e of sorted) if (out[e.stat] !== undefined) out[e.stat] = Math.max(0, out[e.stat] + e.amount);
   return out;
 }
 
