@@ -23,11 +23,17 @@ const EMBLEMS: Record<string, ComponentType<EmblemProps>> = {
 };
 
 /** The Today hero's signature art. Each skin owns its emblem; the data is the user's real progress. */
-export default function HeroEmblem() {
+export default function HeroEmblem({ onOpen }: { onOpen?: () => void }) {
   const skin = useActiveSkin();
   const data = useEmblemData();
   const Emblem = EMBLEMS[skin] ?? Tree;
-  return <div className="hero-tree" data-emblem={skin}><Emblem data={data} /></div>;
+  if (!onOpen) return <div className="hero-tree" data-emblem={skin}><Emblem data={data} /></div>;
+  return (
+    <button type="button" className="hero-tree hero-tree-btn" data-emblem={skin} onClick={onOpen} aria-label={`Level ${data.level}. Open your stats`} data-testid="hero-emblem">
+      <Emblem data={data} />
+      <span className="hero-tap">Stats</span>
+    </button>
+  );
 }
 
 /** The same per-skin emblem at any size, for screens other than the Today hero (it fills its container's width). */

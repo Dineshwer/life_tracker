@@ -10,3 +10,12 @@
 .hero-tree, .hero-tree *, .emb-box, .emb-box * { animation: none !important; transition: none !important; }
 
 .emb-box { width: 100%; }
+
+/* Today hero: the emblem is a button that opens the stats sheet (in every skin) */
+.hero-tree-btn { pointer-events: auto !important; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; border-radius: 16px; }
+.hero-tree-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.hero-tap { display: none; }
+@container (max-width: 220px) {
+  /* overlaid on the emblem's bottom edge (absolute) so it never grows the emblem box into the hero text */
+  .hero-tap { display: inline-block; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; line-height: 1.4; font-family: var(--font-ui); font-size: 0.7rem; letter-spacing: var(--label-tracking); text-transform: var(--label-transform); color: var(--t-accent, var(--accent)); padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--card); }
+}

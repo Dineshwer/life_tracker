@@ -1,0 +1,25 @@
+/* Stats sheet (tap the Today emblem). Uses only theme tokens so it fits every skin, dark and light. */
+.ss { display: grid; gap: 18px; }
+.ss-avatar { display: grid; place-items: center; margin: -6px auto 0; width: 100%; max-width: 300px; }
+.ss-3d, .ss-emblem { width: 100%; }
+.ss-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ss-overall { display: grid; gap: 8px; padding: 16px; border: var(--card-bw, 1px) solid var(--line); border-radius: var(--r-card, 14px); background: color-mix(in srgb, var(--card) 85%, var(--text) 4%); }
+.ss-lv { font-size: 1.8rem; line-height: 1.1; }
+.ss-num { color: var(--muted); font-size: 0.9rem; }
+.ss-num .display { color: var(--text); font-size: 1.2rem; }
+.ss-sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.ss-sub strong, .ss-note strong, .ss-meta strong { color: var(--text); }
+.ss-balance { display: grid; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ss-bal-n { font-size: 1.1rem; }
+.ss-note { margin: 0; font-size: 0.85rem; line-height: 1.45; color: var(--muted); }
+.ss-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--accent)); margin-right: 8px; vertical-align: 1px; }
+.ss-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ss-stat { display: grid; gap: 6px; padding: 14px 16px; border: var(--card-bw, 1px) solid var(--line); border-left: 3px solid var(--c); border-radius: var(--r-card, 14px); }
+.ss-name { display: inline-flex; align-items: center; color: var(--text); }
+.ss-tag { margin-left: 8px; font-style: normal; font-size: 0.68rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text); }
+.ss-slv { font-size: 1.2rem; }
+.ss-meta { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+.ss-line { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--muted); }
+.ss-line .label { margin-right: 6px; color: var(--text); }
+.ss-foot { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.ss-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }

@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { Bar, Ring, SectionHeader } from '../components/ui';
 import { fmtTime, isWeekend, minutes, today as todayISO } from '../lib/dates';
-import { STATS, STAT_LABEL, levelFromXP, sumByStat } from '../lib/xp';
+import { BALANCE_BONUS, STATS, STAT_LABEL, balancedDays, levelFromXP, sumByStat } from '../lib/xp';
 import HeroEmblem from '../components/emblems';
+import StatsSheet from '../components/StatsSheet';
 import RejectionMeter from './rejections/RejectionMeter';
 import { REJECTION_GOAL } from '../lib/rejections';
 import { DayLine } from './today/DayLine';
@@ -21,6 +22,7 @@ export default function Today() {
   const { habits, habitLogs: logs, tasks, blocks, xp, wake, settings, logHabit, toggleTask, tapWake, settle } = s;
   const d = todayISO();
   const [nowMin, setNow] = useState(nowMinutes);
+  const [statsOpen, setStatsOpen] = useState(false);
   const rejTotal = useStore((st) => st.rejections.length);
   const rejToday = useStore((st) => st.rejections.filter((r) => r.date === d).length);
   useEffect(() => { const t = window.setInterval(() => setNow(nowMinutes()), 60000); return () => window.clearInterval(t); }, []);
@@ -39,7 +41,9 @@ export default function Today() {
   const todays = useMemo(() => tasks.filter((t) => !t.parentId && (t.date === d || t.horizon === 'today')), [tasks, d]);
   const free = freeMinutesLeft(blocksForDay(blocks, d), target, nowMin);
 
-  const todayXP = xp.filter((e) => e.date === d).reduce((a, e) => a + e.amount, 0);
+  const todayEv = xp.filter((e) => e.date === d);
+  const balancedToday = balancedDays(todayEv).length > 0;
+  const todayXP = todayEv.reduce((a, e) => a + e.amount, 0) + (balancedToday ? BALANCE_BONUS : 0);
   const byStat = sumByStat(xp);
   const kv = useStore((st) => st.kv);
   const setKV = useStore((st) => st.setKV);
@@ -91,7 +95,7 @@ export default function Today() {
             <div className="wake-note">Target {fmtTime(target)}{wakeLog ? '' : ' · logged with the time you tap'}</div>
           </div>
         </div>
-        <HeroEmblem />
+        <HeroEmblem onOpen={() => setStatsOpen(true)} />
         <div className="hero-foot">
           <div className="prog" role="img" aria-label={`${habitsDone} of ${due.length} habits touched`}>
             <svg viewBox="0 0 80 80" width="76" height="76">
@@ -172,7 +176,7 @@ export default function Today() {
           <div className="card rail-block rise" style={rise()}>
             <div className="xp-big display">{todayXP >= 0 ? '+' : ''}{todayXP}<small>xp</small></div>
             <Bar pct={Math.max(0, todayXP) / 150} color="var(--accent-2)" height={4} />
-            <div className="hl-sub" style={{ marginTop: 10 }}>{todayXP > 0 ? 'Earned so far today.' : 'Nothing earned yet. One small thing is enough to start.'}</div>
+            <div className="hl-sub" style={{ marginTop: 10 }}>{todayXP > 0 ? (balancedToday ? `Earned so far today, including +${BALANCE_BONUS} for a balanced day.` : 'Earned so far today. XP in all four stats adds a balanced-day bonus.') : 'Nothing earned yet. One small thing is enough to start.'}</div>
             <div className="lvs">
               {STATS.map((st) => {
                 const l = levelFromXP(byStat[st]);
@@ -194,6 +198,7 @@ export default function Today() {
           </Link>
         </aside>
       </div>
+      <StatsSheet open={statsOpen} onClose={() => setStatsOpen(false)} />
     </div>
   );
 }

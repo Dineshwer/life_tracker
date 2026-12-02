@@ -4,7 +4,7 @@ import { SkinEmblem } from '../components/emblems';
 import { useEmblemData } from '../components/emblems/useEmblemData';
 import { BAND_COMPANION, BAND_GEAR, BAND_NAMES, BAND_SETTING, BODY_UNLOCKS, DISC_TIERS, DISC_UNLOCKS, MIND_TIERS, MIND_UNLOCKS, SKILL_TIERS, SKILL_UNLOCKS, STREAK_TIERS, STREAK_UNLOCKS, tierOf } from '../components/avatar/tiers';
 import { Bar, Page, SectionHeader } from '../components/ui';
-import { STATS, STAT_LABEL, levelFromXP, overallXP, sumByStat } from '../lib/xp';
+import { STATS, STAT_LABEL, levelFromXP, overallInfo, overallXP, sumByStat } from '../lib/xp';
 import { addDays, fromISO, today } from '../lib/dates';
 import './character/character.css';
 
@@ -63,7 +63,7 @@ export default function Character() {
   const ed = useEmblemData();
   const xp = useStore((s) => s.xp);
   const total = overallXP(xp);
-  const o = levelFromXP(total);
+  const o = overallInfo(xp);
   const by = sumByStat(xp);
 
   const t = today();
