@@ -15,6 +15,8 @@ For you, the owner, using the Supabase dashboard and the Vercel website. No comm
 
 Time: about 20 minutes. Do it when you will not be using the app.
 
+Your production project has already been through this. Since 2026-12-03 your data is in one table per kind of data (`habits`, `habit_logs`, `tasks`, ... see `docs/SCHEMA.md`); before that it was all in one table, `public.records`, which no longer exists. Use this section for a new project, or to re-check the database.
+
 ### Step 1. Save a safety copy
 1. Open the app on the device that has your latest data. Settings > Backup file > **Download backup file**. A file `ledger-backup-<date>.json` is saved.
 2. Settings > Data & sync should say **Synced**. If it says something else, fix that first (section 4).
@@ -22,73 +24,72 @@ Time: about 20 minutes. Do it when you will not be using the app.
 ### Step 2. Apply the database update
 1. Supabase dashboard > your project > **SQL Editor** > **New query**.
 2. Open the file `supabase/apply-all.sql` from the repo (on GitHub: the file in the `supabase` folder). Select all, copy, paste into the editor.
-3. Press **Run**. Wait until it finishes. It is safe to run again; it never deletes your rows.
-4. The result table at the bottom is a built-in report. Look for: every `constraint` line says `validated`; the `records` line reads `rows / distinct seq / min version` like `412 / 412 / 1` (first two numbers equal, last number 1 or more); `client privileges` says `false`; `backups` is a number (0 is fine the first time).
-5. It may print `NOTICE` lines. A notice saying a constraint is "left NOT VALID" means an old row broke a rule; the app still works (see 3e).
+3. Press **Run**. Wait until it finishes. It is safe to run again; it never deletes your data.
+4. The result at the bottom is one row: `records_gone` must be `true` (the old table is gone), then counts for `xp_events`, `habit_logs`, `habits`, `deleted_items` and `backups` (0 on a new project, your numbers on a project with data).
 
 ### Step 3. Check the database (paste each query as a new run)
 
-**3a. Your rows are still there and have versions**
+**3a. Your data is there and has versions** (replace the uuid with yours: Authentication > Users > copy the UID)
 ```sql
-select count(*), max(version), max(seq) from public.records;
+select collection, count(*), max(version), max(seq)
+from public._changes('PASTE-YOUR-USER-UID', 0, null)
+group by 1 order by 1;
 ```
-Expect: `count` is about the number of items you had (not 0 if you had data), `max(version)` is 1 or more, `max(seq)` is a number about equal to `count` or higher.
+Expect one row per kind of data you use (habits, xp, tasks, ...), `count` about the number of items you had, `max(version)` 1 or more. Deleted items are included. To look at one table directly: `select * from public.habits;`.
 
-**3b. Browsers can no longer write directly (MUST be false)**
+**3b. Browsers cannot write directly (MUST be false)**
 ```sql
-select has_table_privilege('authenticated','public.records','INSERT') as can_insert,
-       has_table_privilege('authenticated','public.records','UPDATE') as can_update,
-       has_table_privilege('authenticated','public.records','DELETE') as can_delete,
-       has_table_privilege('authenticated','public.records','SELECT') as can_read,
-       has_table_privilege('anon','public.records','SELECT')          as anon_can_read;
+select has_table_privilege('authenticated','public.habits','INSERT')        as can_insert,
+       has_table_privilege('authenticated','public.habits','UPDATE')        as can_update,
+       has_table_privilege('authenticated','public.habits','DELETE')        as can_delete,
+       has_table_privilege('authenticated','public.habits','SELECT')        as can_read,
+       has_table_privilege('authenticated','public.deleted_items','INSERT') as can_insert_deleted,
+       has_table_privilege('anon','public.habits','SELECT')                 as anon_can_read;
 ```
-Expect: `false, false, false, true, false`.
+Expect: `false, false, false, true, false, false`. (Every data table has the same rules; `habits` stands for all of them.)
 
-**3c. The functions exist**
+**3c. The old table is gone and the functions exist**
+```sql
+select to_regclass('public.records') is null as records_gone;
+```
+Expect `true`.
 ```sql
 select proname from pg_proc
-where pronamespace = 'public'::regnamespace
+where pronamespace = 'public'::regnamespace and proname not like '\_%'
 order by proname;
 ```
-Expect these 10 names: `_item_valid`, `_row_json`, `_snapshot_user`, `list_backups`, `purge_tombstones`, `push_records`, `records_before_write`, `restore_backup`, `run_nightly_backup`, `take_backup`.
-
-Also the tables: `select tablename from pg_tables where schemaname='public' order by 1;` should list `record_backups`, `record_tombstone_floor` and `records` (plus `schema_migrations` only if you ever used `npm run db:apply`).
+Expect these names: `extra_usage`, `list_backups`, `pull_changes`, `purge_tombstones`, `push_records`, `restore_backup`, `run_nightly_backup`, `take_backup`. (Many more internal ones start with `_`; they are checked in 3d.)
 
 **3d. Who may run what**
 ```sql
 select has_function_privilege('authenticated','public.push_records(jsonb,text)','EXECUTE')  as push_ok,
+       has_function_privilege('authenticated','public.pull_changes(bigint,int)','EXECUTE')  as pull_ok,
        has_function_privilege('authenticated','public.take_backup()','EXECUTE')             as backup_ok,
        has_function_privilege('authenticated','public.run_nightly_backup()','EXECUTE')      as cron_job_open_to_users;
 ```
-Expect: `true, true, false`.
-
-**3e. Rules (constraints) and policies**
+Expect: `true, true, true, false`.
 ```sql
-select conname, convalidated from pg_constraint
-where conrelid = 'public.records'::regclass and contype = 'c' order by 1;
+select p.oid::regprocedure from pg_proc p
+where p.pronamespace = 'public'::regnamespace and p.proname like '\_%'
+  and has_function_privilege('authenticated', p.oid, 'EXECUTE');
 ```
-Expect 6 rows, all `true`: `records_collection_ok`, `records_data_object`, `records_data_size`, `records_id_len_ok`, `records_tombstone_small`, `records_version_pos`. A `false` means an old row breaks that rule: new writes are still checked, so just note it.
+Expect **no rows**. Internal functions (names starting with `_`) take a user id, so a signed-in browser must not be able to call them. Any row here is a security problem: run `apply-all.sql` again.
+
+**3e. Policies**
 ```sql
 select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by 1, 2;
 ```
-Expect exactly 2 rows: `record_backups / backups select own / SELECT` and `records / records select own / SELECT`. If you still see a policy called `own rows`, the upgrade did not finish: run `apply-all.sql` again.
+Expect one `SELECT` policy per table, named `<table> select own` (for example `habits / habits select own / SELECT`, `deleted_items / deleted_items select own / SELECT`), plus `record_backups / backups select own / SELECT`. No other kind of policy.
 
 **3f. Live updates are switched on**
 ```sql
-select tablename from pg_publication_tables where pubname = 'supabase_realtime';
+select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1;
 ```
-Expect a row `records`. If it is empty, live updates will not work, but sync still works every 20 seconds to 1 minute. Dashboard > Database > Replication / Publications can add the table.
+Expect 20 rows: the 19 data tables (`body_log`, `books`, `channels`, `conversations`, `courses`, `habit_logs`, `habits`, `journal_entries`, `one_logs`, `preferences`, `rejections`, `rewards`, `routine_blocks`, `saved_videos`, `settings`, `tasks`, `wake_log`, `workouts`, `xp_events`) and `deleted_items`. If it is empty, live updates will not work, but sync still works every 20 seconds to 1 minute. Dashboard > Database > Replication / Publications can add the tables.
 
-**3g. Settings row fix (run once; harmless if not needed)**
-The upgrade tests found that the old app stored your settings row without an `id` field inside it, which the new app's checker refuses, so your theme/targets would not sync. This adds it:
-```sql
-update public.records
-set data = data || jsonb_build_object('id', 'settings')
-where collection = 'meta' and id = 'settings' and not (data ? 'id');
-```
-Expect "Success. 1 row" the first time and 0 rows afterwards. (Finding from `tests/unit/upgrade/s2.test.ts`, marked as a defect there; if the app code has since been fixed to cope, this does nothing harmful.)
+(The old step 3g, a one-time fix of the settings row in `public.records`, is no longer needed: that table is gone.)
 
-> **If you see** "relation public.records does not exist" or any red error in step 2: copy the full message, do nothing else, the app keeps working as before until you do step 6. Run the file again; if it still fails, ask for help with that message.
+> **If you see** any red error in step 2: copy the full message, do nothing else. The file runs in steps that each change all or nothing, and the step that removes the old table refuses to run if any item has no copy. Run the file again; if it still fails, ask for help with that message.
 
 ### Step 4. Turn on automatic daily backups (pg_cron)
 1. Dashboard > **Database** > **Extensions** > search `pg_cron` > switch it on.
@@ -114,7 +115,7 @@ Expect `succeeded`. And `select taken_on, row_count, kind from public.record_bac
 
 ### Step 6. Put the new app online
 1. Push the new code to `main` on GitHub (or in Vercel > Deployments, make sure the newest deployment is **Ready** and is **Current**).
-2. **Why the order matters:** the old app saved by writing straight to the table. Step 2 switched that off. Until the new app is live, the old app can show your data but **cannot save to the cloud** (edits stay on that device). So do Step 2 and Step 6 close together, not days apart.
+2. **Why the order matters:** an app build older than 2026-11-19 reads the old `records` table directly and cannot sync with this database (edits stay on that device). Builds since then use `pull_changes` and keep working. Still, do Step 2 and Step 6 close together, not days apart.
 3. On every device: close the app completely and open it again (installed app: swipe it away). The new version loads by itself on the next open. Do it twice if the first open still looks old.
 4. Settings > Data & sync should show **Synced just now**.
 
@@ -123,7 +124,7 @@ Expect `succeeded`. And `select taken_on, row_count, kind from public.record_bac
 2. Device B (laptop, or another browser): sign in. `sync test` should appear within a few seconds (Settings says "Live updates: On") or within a minute at most.
 3. On B, rename it to `sync test 2`. On A it should change.
 4. Delete it on A. It disappears on B.
-5. Then in Supabase run `select collection, id, deleted, version from public.records order by seq desc limit 5;` The top rows are your test: `deleted = true`, `version` 3 or more.
+5. Then in Supabase run `select collection, id, version, updated_at from public.deleted_items order by seq desc limit 5;` The top row is your test (`collection` = `habits`), `version` 3 or more.
 6. Press **Back up now** (Settings > Backups). A line "Backed up N items on <today>" appears and today's date shows in the list.
 
 > **If B does not show the habit:** Settings > Data & sync > **Sync now** on both. Still nothing: section 4, "Sync error".
@@ -143,7 +144,7 @@ Banner at the top of the app (only appears when something needs you):
 Common red texts:
 - "Your session expired. Sign in again to keep syncing." Sign out (Settings > Data & sync > Sign out; it warns you if something has not uploaded) and sign in again. Waiting changes are kept and upload after sign in.
 - "Could not reach the server..." Internet or Supabase is down. Wait; it retries by itself (1 s, then slower, up to every 5 minutes).
-- "Could not find the function public.push_records..." or "column ... seq does not exist": the database update (Step 2) was not applied to this project. Do Step 2.
+- "The database upgrade has not been applied yet..." (or "Could not find the function public.pull_changes..." / "public.push_records..."): the database update (Step 2) was not applied to this project. Do Step 2.
 - "N items were refused by the server and not synced: ..." One item is invalid (too big, bad id). Edit or delete that item. Everything else syncs.
 
 Settings > Data & sync shows: a status line (Synced / Offline / Problem), Last sync, Waiting to upload, Live updates On/Off, device id, account. Other cards: "Where your data lives" (Reset this device's copy), "Recent changes merged from other devices", "Backups", "Backup file".
@@ -184,7 +185,7 @@ Settings > Backup file > **Restore from file** > choose the file. It shows what 
 
 ### Export everything
 - App: Download backup file (above). Re-importable.
-- Supabase: SQL Editor, run `select collection, id, data, deleted, version, updated_at from public.records order by seq;` then use the **Download CSV** button in the results.
+- Supabase: SQL Editor, run `select collection, id, data, deleted, version, updated_at from public._changes('PASTE-YOUR-USER-UID', 0, null);` (everything, as the app sees it) or one table at a time (`select * from public.journal_entries;`), then use the **Download CSV** button in the results.
 
 ---
 
@@ -195,7 +196,7 @@ Settings > Backup file > **Restore from file** > choose the file. It shows what 
 **Stuck "waiting to upload" for a long time**
 1. Settings > Data & sync > Sync now. 2. Check you are signed in (Account row shows your email). 3. If the red text says an item was refused, edit or delete that item. 4. Still stuck: Settings > Backup file > **Download backup file** (it includes the waiting changes), then Settings > "Where your data lives" > Reset this device's copy (it refuses while changes are still unsent, which protects them), sign out, sign in.
 
-**Something from before the upgrade is missing in the app** The new app refuses items that break its size rules (for example a title over 1000 characters, a body photo over about 400 KB, a "who" over 500 characters), which the old app accepted. They are not deleted: they stay in the database but are hidden in the app. Find them with `select collection, id, left(data::text, 80) from public.records where collection = 'tasks' and not deleted;` (change `tasks` to the list you miss). Fix by editing the item in the app, or ask for help. (Finding from `tests/unit/upgrade/s2.test.ts`; not run on your real data.)
+**Something from before the upgrade is missing in the app** The new app refuses items that break its size rules (for example a title over 1000 characters or a "who" over 500 characters), which the old app accepted. They are not deleted: they stay in the database but are hidden in the app. Find them with `select collection, id, left(data::text, 80) from public._changes('PASTE-YOUR-USER-UID', 0, null) where collection = 'tasks' and not deleted;` (change `tasks` to the list you miss), or look in the table itself (`select * from public.tasks;`). Fix by editing the item in the app, or ask for help. (Finding from `tests/unit/upgrade/s2.test.ts`, written in the `records` era; not run on your real data.)
 
 **Data looks wrong on one device only** Settings > "Where your data lives" > **Reset this device's copy**. It downloads everything again from your account.
 
@@ -232,8 +233,8 @@ Expect "Success. 1 row" (not verified against your project; if it errors on `ext
 
 **What rolling back does to the database: nothing.** The database stays upgraded. That means:
 - Rolling back to a build **from after** the upgrade (any build with "Data & sync" in Settings): safe.
-- Rolling back to a build **from before** the upgrade: that old app can show your data but **cannot save to the cloud** (direct writes are switched off). Its edits stay on that device only. Do not roll back that far; fix forward instead. If you must, you will not lose cloud data, but anything entered meanwhile on the old build is stuck on that device until you go forward again.
-- The database upgrade is not meant to be undone. If you ever need the old table contents, restore a daily backup or a backup file.
+- Rolling back to a build from **before 2026-11-19**: that old app reads the old `records` table, which is gone, so it **cannot sync**: its edits stay on that device only. (Builds from 2026-11-19 to 2026-12-03 download through `pull_changes` and still sync; their live updates fall back to polling every 20 s.) Do not roll back that far; fix forward instead. If you must, you will not lose cloud data, but anything entered meanwhile on the old build is stuck on that device until you go forward again.
+- The database upgrade cannot be undone: there is no way back to `records`. To recover data, restore a daily backup (Settings > Backups, or `restore_backup` in SQL, section 3) or a backup file.
 
 **If the new app misbehaves right after a release:** roll back to the previous good deployment (above), then tell whoever maintains the code what you saw (screenshot of Settings > Data & sync).
 

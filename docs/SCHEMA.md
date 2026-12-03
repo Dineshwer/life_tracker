@@ -1,11 +1,11 @@
 # Ledger typed tables (migration 0008)
 
-Status: READY TO APPLY, not applied yet. The SQL is `supabase/drafts/0008_typed_tables.sql`. It runs in one transaction and aborts
-(changing nothing) if any row would not come back identical. Tested on PGlite: every schema fixture, sync semantics, RLS, backups, the
-real app adapter, and a rehearsal on a copy of the live data (574 rows: 366 live, 208 deleted, 0 differences). Not yet run on Supabase itself.
+Status: APPLIED to production on 2026-12-03. 366 live rows and 208 deleted items were copied with 0 differences.
+The SQL is `supabase/migrations/0008_typed_tables.sql` (the move) and `supabase/migrations/0009_drop_legacy_records.sql` (removes the old
+table). 0008 ran in one transaction and would have aborted (changing nothing) if any row did not come back identical.
 
 ## Why
-Before: every item was one row of `public.records` with a `collection` name and a JSON blob. Hard to read and query when debugging.
+Before (until 2026-12-03): every item was one row of `public.records` with a `collection` name and a JSON blob. Hard to read and query when debugging.
 After: one table per kind of data with real columns (dates are dates, XP is a number, `stat` can only be body/mind/skill/discipline).
 The app's data shape and the sync protocol do not change: the server converts JSON to columns on the way in and back on the way out.
 
@@ -17,7 +17,7 @@ The app's data shape and the sync protocol do not change: the server converts JS
 | Deleted items | Carried over, in `deleted_items`. Item tables hold live data only. |
 | Numbers | Decimals allowed (`numeric`), as in the app. |
 | Body progress photos | Feature removed. No column (an old photo would land in `extra`). |
-| Old `records` table | Frozen read-only at cutover. Rename to `records_legacy` after 2 weeks of clean running, drop after 3 months. |
+| Old `records` table | Removed by 0009, together with `records_seq` and the functions that only served it. 0009 first checks that every item it held has a copy (typed table, `deleted_items` or `record_tombstone_floor`) and aborts otherwise. Safe to re-run. |
 
 ## Tables
 Every item table has `user_id` (-> auth.users, cascade), its id (primary key `(user_id, id)`), its own columns, then
@@ -48,7 +48,7 @@ shared sequence `sync_seq`, the pull cursor), `updated_at`. A trigger sets them;
 | (any, deleted) | `deleted_items` | collection, id, version, seq, updated_at = when deleted |
 
 Kept: `record_backups` (snapshot format unchanged, old snapshots stay restorable), `record_tombstone_floor`.
-Internal: `_sync_registry` (collection -> table/functions), `migration_skipped` (must stay empty).
+Internal: `_sync_registry` (collection -> table/functions). Gone with 0009: `records`, `records_seq`, `migration_skipped`, `verify_migration()`.
 
 ### `extra`
 After a write, the server rebuilds the app's JSON from the columns and compares it with what the app sent. Any top-level field that differs
@@ -56,13 +56,20 @@ After a write, the server rebuilds the app's JSON from the columns and compares 
 gets back exactly what it stored. On the live data `extra` is empty everywhere. `select * from public.extra_usage();` lists what is in it.
 
 ## Sync (unchanged for the app)
-- **Push** `push_records(items, device_id)`: same request/response (`ok` / `conflict` / `gone` / `rejected`). `base_version` is compared
+- **Push** `push_records(p_items, p_device_id)`: same request/response (`ok` / `conflict` / `gone` / `rejected`). `base_version` is compared
   with the live row's version, or the tombstone's. A delete removes the row (children cascade) and writes `deleted_items` with the next version;
   writing an item again continues its version line.
-- **Pull** `pull_changes(after, limit)`: all tables plus `deleted_items` merged by `seq`, as `{collection,id,data,deleted,version,seq,...}`.
-- **Realtime**: the item tables and `deleted_items` are published. An event is a nudge: the app fetches everything after the highest seq it has
-  seen with `pull_changes` (src/sync/remote.ts). Polling stays the fallback. Before the migration the app keeps using `records` (it detects which).
-- **Backups / restore / nightly / purge**: same schedules and rules, now reading and writing the typed tables.
+- **Pull** `pull_changes(p_after, p_limit)`: all tables plus `deleted_items` merged by `seq` (one shared sequence `public.sync_seq`), as
+  `{collection,id,data,deleted,version,seq,updated_at,device_id}`. This is the app's only read path.
+- **Realtime**: the 19 item tables and `deleted_items` are published. The app subscribes to INSERT and UPDATE only (Supabase cannot filter
+  DELETE events by user, so they would leak other users' ids; a delete also writes `deleted_items`). An event is a nudge: the app fetches
+  everything after the highest seq it has seen with `pull_changes` (src/sync/remote.ts). Polling (20 s when realtime is down, 60 s when live)
+  stays the safety net.
+- **Backups / restore / nightly / purge**: same schedules and rules, now reading and writing the typed tables. The snapshot format
+  (`[{collection,id,data,version}]`) is unchanged, so snapshots taken before the move stay restorable.
+- **Privileges**: clients have SELECT on their own rows (RLS) and no INSERT/UPDATE/DELETE. They may run `push_records`, `pull_changes`,
+  `take_backup`, `list_backups`, `restore_backup`. All internal functions (names starting with `_`) have EXECUTE revoked from
+  public/anon/authenticated, because they take a user id (security fix, 2026-12-03).
 
 ## Debugging examples
 ```sql
@@ -75,23 +82,21 @@ select l.log_date, h.name, l.level from habit_logs l join habits h on h.user_id 
 select l.* from habit_logs l left join habits h on h.user_id = l.user_id and h.id = l.habit_id where h.id is null;
 -- what was deleted recently
 select collection, id, updated_at from deleted_items order by updated_at desc limit 20;
--- the exact JSON the app sees for one item
-select data from pull_changes(0, 1000) where collection = 'habits' and id = 'read';   -- as the user (or _changes(<uuid>, 0, null) as admin)
+-- the exact JSON the app sees for one item (pull_changes needs a signed-in user; in the SQL editor use _changes as admin)
+select data from public._changes('<user-uuid>', 0, null) where collection = 'habits' and id = 'read';
 ```
 
-## How to apply (owner)
-1. Deploy the app version that contains the new `src/sync/remote.ts` (it works before and after the migration).
-2. In the app: Settings > Backups > **Back up now**.
-3. Supabase > SQL Editor: paste all of `supabase/drafts/0008_typed_tables.sql`, Run.
-   - Success: a table per collection with every `*_missing` and `live_different` = 0.
-   - Failure: an error saying "NOTHING was changed" and which rows differ. Send it over; nothing needs undoing.
-4. Open the app on each device; it syncs as usual.
+## Fresh setup
+Paste `supabase/apply-all.sql` (all migrations 0001-0009) into the Supabase SQL editor and Run. On a fresh database 0008 has nothing to copy
+and 0009 removes the empty `records`. Running it again on the live database is harmless (tested).
 
-**Rollback** (only if something is wrong after step 3 and before you rely on new data): `drop trigger records_frozen on public.records;` then
-re-run `supabase/migrations/0006_courses_collection.sql` and `0004_backups.sql` (old push and backup functions). Writes made after the migration
-exist only in the typed tables, so roll back early or not at all.
+## Recovery
+There is no rollback to `records` any more. Recover from a daily snapshot: in the app Settings > Backups > Restore, or in SQL
+`restore_backup(date)` (see `docs/DATA.md`). Snapshots are kept 14 days (pg_cron job `ledger-nightly-backup`, 03:15 UTC). Deleted items are
+purged after 90 days (`ledger-purge-tombstones`, Sundays 03:45 UTC) into `record_tombstone_floor`.
 
 ## Tests
-`tests/unit/db/typed.test.ts`. Rehearsal on an export (never commit it):
-`LEDGER_EXPORT=/path/records.csv npx vitest run tests/unit/db/typed.test.ts`. The CSV is the SQL editor export of
-`select collection, id, data, deleted, version, seq, created_at, updated_at, device_id from public.records order by seq limit 100000;`
+`tests/unit/db/typed.test.ts`: fixtures round trip, sync semantics, RLS and function privileges, backup/restore, the copy from `records`,
+the 0009 guard, re-running `apply-all.sql`, and the app adapter (including realtime nudges).
+The rehearsal on real data (`LEDGER_EXPORT=/path/records.csv npx vitest run tests/unit/db/typed.test.ts`, never commit the file) needs a CSV
+export of the old `public.records`. That table is gone, so this only works with an export made before 2026-12-03.

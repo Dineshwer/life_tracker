@@ -1,10 +1,11 @@
 /* Independent adversarial review of the DB layer. A FAILING test here = a confirmed defect (see report). Passing tests document checked properties. */
 import { describe, it, expect } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { createDb, createUser, asUser, asAdmin, applyAllSql, item } from '../db/harness';
+import { createDb, createUser, asUser, asAdmin, applyLegacySql as applyAllSql, item } from '../db/harness';
+/* Reviews of the public.records era (0001-0007). */
 
 async function fresh() {
-  const db = await createDb();
+  const db = await createDb({ upTo: 'legacy' });
   return { db, A: await createUser(db), B: await createUser(db) };
 }
 
@@ -79,8 +80,8 @@ describe('S security: privileges as on a real Supabase (default privileges grant
     await db.exec(`alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
                    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
                    alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;`);
-    const { migrationSql, MIGRATION_FILES } = await import('../db/harness');
-    for (const f of MIGRATION_FILES) await db.exec(migrationSql(f));
+    const { migrationSql, LEGACY_FILES } = await import('../db/harness');
+    for (const f of LEGACY_FILES) await db.exec(migrationSql(f));
     return db;
   }
   it('anon/authenticated can execute only the intended RPCs; nothing writable directly', async () => {

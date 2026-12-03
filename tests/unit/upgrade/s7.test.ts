@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { oldWorld, applyMigrations, applyAllSql, UID, serverRows } from './world';
 import { NewDevice, keyed } from './device';
-import { createDb, createUser, migrationSql, MIGRATION_FILES } from '../db/harness';
+import { createDb, createUser, migrationSql, LEGACY_FILES as MIGRATION_FILES } from '../db/harness';
 import { createSupabaseRemote } from '../../../src/sync/remote';
 import { createSyncEngine } from '../../../src/sync/engine';
 import { MemStore, MemStorage } from '../engine/harness';

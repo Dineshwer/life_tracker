@@ -2,12 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
-import { createDb, createUser, asUser, asAdmin, applyAllSql, applyMigrations, item, MIGRATION_FILES, migrationSql, SUPABASE_DIR } from './harness';
+import { createDb, createUser, asUser, asAdmin, applyLegacySql as applyAllSql, applyLegacyMigrations as applyMigrations, item, MIGRATION_FILES, migrationSql, SUPABASE_DIR } from './harness';
+/* The public.records era (0001-0007): this file tests that schema and its upgrade path. Typed tables (0008/0009): tests/unit/db/typed.test.ts. */
 
 let db: PGlite;
 let A: string, B: string;
 beforeEach(async () => {
-  db = await createDb();
+  db = await createDb({ upTo: 'legacy' });
   A = await createUser(db);
   B = await createUser(db);
 });

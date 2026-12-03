@@ -10,9 +10,9 @@ There is no server code of our own: the only backend is SQL in `supabase/migrati
 | UI | `src/pages/**`, `src/components/**`, `src/styles/**`, `src/themes.ts` | Routes: Today, Habits, Tasks, Rejections, Gym, The one, Journal, Books, Entertainment, Character (3D), Rewards, Settings. 13 skins x light/dark. |
 | Store | `src/store.ts` | zustand store, persisted to `localStorage` key `life-tracker-v1`. Every item the user owns lives here. Loaded state passes through `src/lib/validate.ts` (invalid items are dropped, never crash the app). |
 | Sync engine | `src/sync/engine.ts`, `merge.ts`, `meta.ts`, `runtime.ts` | Runs in the browser (and in Node for the unit tests). Pushes local changes, pulls remote ones, merges. Independent of Supabase: it talks to the `Remote` interface in `src/sync/types.ts`. |
-| Remote adapter | `src/sync/remote.ts` | The Supabase implementation of `Remote`: table reads for pull, RPCs for push and backups, a realtime channel for live changes. |
+| Remote adapter | `src/sync/remote.ts` | The Supabase implementation of `Remote`: `pull_changes` for pull, `push_records` and backup RPCs, a realtime channel whose events only trigger a `pull_changes` catch-up. |
 | Facade | `src/sync.ts`, `src/sync/api.ts` | Wires the real store, the Supabase client and browser events (visibility, online/offline, pagehide). The Settings "Data & sync" UI (`src/components/sync/**`) uses `api.ts`. |
-| Database | `supabase/migrations/*.sql` | `public.records`, `record_backups`, `push_records()`, backup/restore functions, RLS, triggers, constraints. See `supabase/README.md`. |
+| Database | `supabase/migrations/*.sql` | One typed table per collection plus `deleted_items` (since 2026-12-03; before that one generic `public.records`), `record_backups`, `push_records()`, `pull_changes()`, backup/restore functions, RLS, triggers, constraints. See `supabase/README.md` and `docs/SCHEMA.md`. |
 | Hosting | Vercel (`vercel.json`) | Static files + security headers. The service worker (vite-plugin-pwa / workbox) makes the app installable and available offline. |
 
 ```mermaid
@@ -26,15 +26,15 @@ flowchart LR
   end
   subgraph Supabase
     AUTH[Auth]
-    RPC[push_records / backup RPCs]
-    REC[(public.records<br/>RLS: own rows)]
+    RPC[push_records / pull_changes<br/>backup RPCs]
+    REC[(typed tables + deleted_items<br/>RLS: own rows)]
     BAK[(record_backups<br/>14 daily snapshots)]
     RT[Realtime]
     CRON[pg_cron nightly]
   end
   EN -- "push (RPC, base_version)" --> RPC --> REC
-  EN -- "pull: seq > cursor" --> REC
-  REC -- "row changes" --> RT -- wss --> EN
+  EN -- "pull_changes(cursor)" --> RPC
+  REC -- "INSERT/UPDATE (nudge)" --> RT -- wss --> EN
   CRON --> BAK
   REC --> BAK
   UI -- sign in --> AUTH
@@ -45,16 +45,16 @@ flowchart LR
 The database is the source of truth. The browser keeps a **disposable cache**: the persisted store plus the sync metadata. Wiping both loses nothing that reached the server.
 The contract is `src/sync/types.ts`; the details of one cycle are in `src/sync/README.md`.
 
-> Verification status: everything below is checked against the code and against the SQL run on PGlite (an in-process Postgres) and a mock Supabase HTTP server in tests. It has **not** been run against a real Supabase project (real Auth, PostgREST, Realtime, pg_cron).
+> Verification status: everything below is checked against the code and against the SQL run on PGlite (an in-process Postgres) and a mock Supabase HTTP server in tests. It has **not** been run as a test suite against a real Supabase project (real Auth, PostgREST, Realtime, pg_cron); the typed-table migrations (0008, 0009) were applied to the production project on 2026-12-03.
 
-- **Items.** Every synced thing is one row `(user_id, collection, id)` with a JSON `data` object, a `deleted` flag (tombstone), a per-item `version` and a global `seq`.
-  Collections: habits, habitLogs, tasks, blocks, workouts, body, journal, rewards, xp, books, conversations, rejections, videos, channels, oneLogs, kv, wake, meta (settings). The same allow-list is enforced by a CHECK constraint.
+- **Items.** Every synced thing is one item `(collection, id)` with a JSON `data` object, a `deleted` flag (tombstone), a per-item `version` and a global `seq`. On the server each collection has its own typed table (e.g. habits -> `habits`, habitLogs -> `habit_logs`; full list in `docs/SCHEMA.md`); deleted items live in `deleted_items`. The server converts the JSON to columns and back, and keeps anything the columns cannot hold exactly in an `extra` jsonb column, so the app gets back exactly what it stored.
+  Collections: habits, habitLogs, tasks, blocks, workouts, body, journal, rewards, xp, books, conversations, rejections, videos, channels, courses, oneLogs, kv, wake, meta (settings). Unknown collections are rejected.
 - **Server-owned fields.** `version`, `seq` and `updated_at` are set by a BEFORE trigger. A client cannot choose them, not even from the SQL editor.
-- **One write path.** Clients have only `SELECT` on `records`. Writes go through `push_records(items, device_id)`, a SECURITY DEFINER function that checks `auth.uid()`, validates every item (collection, id length, object, at most 600,000 bytes of jsonb text per item, 500 items per call; `LIMITS.maxItemBytes` = 512 KiB in `src/sync/types.ts` is defined but not used by any code) and applies **optimistic concurrency**: the write is accepted only when `base_version` equals the server's version.
+- **One write path.** Clients have only `SELECT` on their own rows. Writes go through `push_records(items, device_id)`, a SECURITY DEFINER function that checks `auth.uid()`, validates every item (collection, id length, object, at most 600,000 bytes of jsonb text per item, 500 items per call; `LIMITS.maxItemBytes` = 512 KiB in `src/sync/types.ts` is defined but not used by any code) and applies **optimistic concurrency**: the write is accepted only when `base_version` equals the server's version.
   Per-item outcome: `ok`, `conflict` (server row returned), `gone` (tombstone purged), `rejected` (invalid; never retried). Only validation errors become `rejected`; any other database error fails the whole call and the client retries with backoff. A purged tombstone's last version is remembered (`record_tombstone_floor`), so re-creating that id continues from it and a stale device gets `conflict` instead of overwriting.
-- **Pull.** `select ... where seq > cursor order by seq`. `seq` is assigned under a per-user advisory lock so a pull never skips a late-committing row.
+- **Pull.** `pull_changes(cursor, limit)`: everything after the cursor from all tables and `deleted_items`, ordered by one shared sequence (`sync_seq`). `seq` is assigned under a per-user advisory lock so a pull never skips a late-committing row.
 - **Conflicts.** On `conflict` the engine does a three-way merge per top-level field (base = what this device last saw): only-local change keeps local, only-remote keeps remote, both changed differently keeps the **server** value and records a `server-won` entry holding the local value, which the user can restore from Settings (the conflict list is kept only on that device, newest 100). A remote deletion beats a concurrent local edit (the local copy is kept in the conflict list); a local delete loses to a remote edit made after what this device last saw. `settledThrough` takes the later date. Items never confirmed by the server (seed/cache copies) lose silently to the server copy on first sync.
-- **Realtime.** Changes from other devices arrive over a websocket and go through the same apply path as a pull. Polling is the safety net (realtime has no replay): every 20 s while the socket is down, every 60 s while it is live; when realtime (re)connects the engine pulls immediately. Local edits are pushed 600 ms after the last change (debounced). A failed cycle backs off from 1 s up to 5 min with jitter; with changes still pending the retry is 5 s.
+- **Realtime.** The app subscribes to INSERT and UPDATE events (filtered by user) on the 19 item tables and `deleted_items`. An event is only a nudge: the adapter fetches what is new with `pull_changes` and it goes through the same apply path as a pull. DELETE events are not used: Supabase cannot filter them by user, so they would leak other users' ids; a delete also writes `deleted_items`. Polling is the safety net (realtime has no replay): every 20 s while the socket is down, every 60 s while it is live; when realtime (re)connects the engine pulls immediately. Local edits are pushed 600 ms after the last change (debounced). A failed cycle backs off from 1 s up to 5 min with jitter; with changes still pending the retry is 5 s.
 - **Cross-tab.** `navigator.locks` ensures one sync cycle at a time across tabs of one browser.
 - **Cache-loss guard.** If the local store suddenly looks empty (no non-settings items and 5+ pending deletions, or 20+ deletions that are 60%+ of known items), the engine rebuilds from the server instead of pushing mass deletes.
 - **Pending is derived**, not queued: pending = local JSON differs from the last confirmed base. A crash, reload or closed tab therefore cannot lose a queued change.

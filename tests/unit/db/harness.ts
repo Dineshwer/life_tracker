@@ -23,6 +23,10 @@ import { randomUUID } from 'node:crypto';
 
 export const SUPABASE_DIR = join(__dirname, '..', '..', '..', 'supabase');
 export const MIGRATION_FILES = readdirSync(join(SUPABASE_DIR, 'migrations')).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+/** The generic-table era (0001-0007: public.records). Tests of that upgrade history build the database only this far;
+    0008 moves everything into typed tables and 0009 removes public.records. */
+export const LEGACY_LAST = '0007';
+export const LEGACY_FILES = MIGRATION_FILES.filter((f) => f.slice(0, 4) <= LEGACY_LAST);
 export const migrationSql = (f: string) => readFileSync(join(SUPABASE_DIR, 'migrations', f), 'utf8');
 
 const STUBS = `
@@ -42,18 +46,22 @@ const STUBS = `
   end $$;
 `;
 
-export async function createDb(opts: { upTo?: 'stubs' | '0001' | 'all' } = {}): Promise<PGlite> {
+/** upTo: 'stubs' (Supabase stubs only), '0001' (+ the original table), 'legacy' (through 0007: public.records era), 'all' (default: through the last migration, typed tables). */
+export async function createDb(opts: { upTo?: 'stubs' | '0001' | 'legacy' | 'all' } = {}): Promise<PGlite> {
   const upTo = opts.upTo ?? 'all';
   const db = new PGlite();
   await db.exec(STUBS);
   if (upTo === 'stubs') return db;
   await db.exec(migrationSql(MIGRATION_FILES[0]));
   if (upTo === '0001') return db;
-  for (const f of MIGRATION_FILES.slice(1)) await db.exec(migrationSql(f));
+  for (const f of (upTo === 'legacy' ? LEGACY_FILES : MIGRATION_FILES).slice(1)) await db.exec(migrationSql(f));
   return db;
 }
 export async function applyMigrations(db: PGlite) { for (const f of MIGRATION_FILES) await db.exec(migrationSql(f)); }
 export async function applyAllSql(db: PGlite) { await db.exec(readFileSync(join(SUPABASE_DIR, 'apply-all.sql'), 'utf8')); }
+/** The upgrade as it was before typed tables: 0001-0007 (what apply-all.sql contained in the public.records era). */
+export async function applyLegacyMigrations(db: PGlite) { for (const f of LEGACY_FILES) await db.exec(migrationSql(f)); }
+export async function applyLegacySql(db: PGlite) { await db.exec(LEGACY_FILES.map(migrationSql).join('\n')); }
 
 export async function createUser(db: PGlite, id: string = randomUUID()): Promise<string> {
   await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@test.local`]);

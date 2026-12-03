@@ -12,5 +12,5 @@ if (!existsSync(harness) || !existsSync(backups)) {
 } else {
   const { createDb } = await import('./db/harness');
   const { pgliteWorld } = await import('./pgliteRemote');
-  describeRemoteContract('PGlite SQL', async () => pgliteWorld(await createDb()));
+  describeRemoteContract('PGlite SQL', async () => pgliteWorld(await createDb({ upTo: 'legacy' })));
 }

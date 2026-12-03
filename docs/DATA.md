@@ -2,11 +2,11 @@
 
 ## Guarantees
 
-1. **The database is the source of truth.** Once an item is accepted by `push_records` it is in Postgres, scoped to your user by row level security. The browser copy is a cache.
+1. **The database is the source of truth.** Once an item is accepted by `push_records` it is in Postgres (one typed table per collection, see `docs/SCHEMA.md`), scoped to your user by row level security. The browser copy is a cache.
 2. **Wiping a browser loses nothing that has synced.** Sign in again and everything is pulled back. "Reset this device's copy" (Settings > "Where your data lives") does exactly that on purpose; the engine refuses, and changes nothing, if changes have not uploaded yet (the dialog text suggesting they "will be lost" is more alarming than the behaviour).
 3. **No silent overwrites.** Writes are versioned (optimistic concurrency). When two devices change the same field the server value wins and your losing value is kept in the conflict list (Settings > Data & sync) so you can restore it. Changes to different fields of one item are merged.
 4. **No silent loss of local edits.** Pending changes are derived from the store, not from a queue, so they survive reloads and crashes and are retried until accepted. Signing out with pending changes asks first.
-5. **Deleted is recoverable for a while.** Deletes are tombstones (purged after 90 days, by the weekly pg_cron job only, and only once a daily snapshot taken after the deletion exists; without pg_cron they are never purged). Daily server snapshots are kept 14 days (the nightly job deletes snapshots dated before today minus 14). Restoring takes a "pre-restore" safety snapshot first, so a restore is itself undoable.
+5. **Deleted is recoverable for a while.** Deletes are tombstones in `public.deleted_items` (purged after 90 days, by the weekly pg_cron job only, and only once a daily snapshot taken after the deletion exists; without pg_cron they are never purged). Daily server snapshots are kept 14 days (the nightly job deletes snapshots dated before today minus 14). Restoring takes a "pre-restore" safety snapshot first, so a restore is itself undoable.
 6. **Bad data is rejected, not stored.** The server enforces a collection allow-list, id rules, object-only data and an item size limit (600,000 bytes of jsonb text; the unused client constant `LIMITS.maxItemBytes` says 512 KiB). The client validates every loaded or imported item (`src/lib/validate.ts`) and quarantines invalid rows.
 7. **Server-owned metadata.** Clients cannot set `version`, `seq` or `updated_at`.
 
@@ -38,7 +38,7 @@ The nightly job runs only when `pg_cron` is enabled; otherwise snapshots exist o
 
 ### Export everything
 - In the app: Settings > Backup file > Download backup file (`ledger-backup` v2 JSON: all collections incl. kv and wake, plus settings; file name `ledger-backup-YYYY-MM-DD.json`). Re-import with "Restore from file": it shows what will be added/replaced/removed first, replaces each list wholesale on this device, then syncs up as normal edits.
-- From the database (all users, SQL editor): `select collection, id, data, deleted, version, updated_at from public.records order by seq;` and export CSV/JSON from the results pane, or `pg_dump --data-only -t public.records "$SUPABASE_DB_URL"`.
+- From the database (SQL editor, runs as admin): everything of one user as the app sees it, `select collection, id, data, deleted, version, updated_at from public._changes('<user-uuid>', 0, null);`, or one table at a time (`select * from public.habits;`, `select * from public.journal_entries;`, ...), then export CSV/JSON from the results pane. Or `pg_dump --data-only -n public "$SUPABASE_DB_URL"`. (`select * from pull_changes(0, 1000)` gives the same rows but needs a signed-in user, so it does not work in the SQL editor as is.) Before 2026-12-03 all data was in `public.records`; that table no longer exists.
 
 ### Rotate keys
 - **Publishable (anon) key:** designed to be public (it ships in the JS bundle); it can only do what RLS and function grants allow. Rotate it if you want to invalidate old bundles: Supabase > Project Settings > API > create a new publishable key, update `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel, redeploy, then revoke the old key.
@@ -49,10 +49,10 @@ The nightly job runs only when `pg_cron` is enabled; otherwise snapshots exist o
 ### Migrate the database
 1. Add `supabase/migrations/000N_name.sql`, idempotent (`create ... if not exists`, `create or replace`, guarded `alter`).
 2. `npm run db:bundle` (regenerates `supabase/apply-all.sql`).
-3. Either paste `supabase/apply-all.sql` into the Supabase SQL editor, or run `SUPABASE_DB_URL=... npm run db:apply` (applies only new files, each in a transaction, recorded in `public.schema_migrations`; `--dry-run` lists what would run).
+3. Either paste `supabase/apply-all.sql` into the Supabase SQL editor, or run `SUPABASE_DB_URL=... npm run db:apply` (applies only new files, each in a transaction, recorded in `public.schema_migrations`; `--dry-run` lists what would run). The production database was set up by pasting SQL, so it has no `schema_migrations` table; the first `db:apply` there re-runs every (idempotent) migration once.
 4. Take a snapshot first ("Back up now") for anything that rewrites data. Never edit an applied migration: add a new one (db:apply warns on checksum drift).
 
 ### Delete the account data
-- Everything for one user: in the SQL editor `delete from auth.users where id = '<uuid>';` cascades to `records` and `record_backups`. (Or Supabase > Authentication > Users > delete.)
+- Everything for one user: in the SQL editor `delete from auth.users where id = '<uuid>';` cascades to all of that user's rows (every typed table, `deleted_items`, `record_backups`, `record_tombstone_floor`). (Or Supabase > Authentication > Users > delete.)
 - Local copy: browser site data for the app origin (or Settings > Reset this device's copy followed by clearing site data).
 - All data of the project: delete the Supabase project.

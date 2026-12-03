@@ -1,5 +1,6 @@
 /* Mock Supabase for the multi-device sync E2E suite. Run with:  npx vite-node tests/e2e-sync/mockSupabase.ts  (PORT env, default 54321)
-   Postgres = PGlite running the REAL migrations (tests/unit/db/harness.ts), so push_records / backups / seq / RLS are the real SQL.
+   Postgres = PGlite running the REAL migrations (tests/unit/db/harness.ts), so push_records / pull_changes / backups / seq / RLS are the real SQL
+   on the typed tables. Realtime emits an INSERT/UPDATE event per changed row on its typed table (or deleted_items), like Supabase does.
    The HTTP layer speaks just enough PostgREST + GoTrue + Realtime (Phoenix) for supabase-js as the app uses it.
    Test controls (all under /__test/*) are documented in tests/e2e-sync/README.md. */
 import http from 'node:http';
@@ -10,7 +11,6 @@ import type { PGlite } from '@electric-sql/pglite';
 import { asAdmin, asUser, createDb, createUser } from '../unit/db/harness';
 
 const PORT = Number(process.env.PORT ?? 54321);
-const COLS = ['user_id', 'collection', 'id', 'data', 'deleted', 'version', 'seq', 'updated_at', 'device_id'];
 const SECRET = 'e2e-secret';
 
 /* ---------- state ---------- */
@@ -51,40 +51,17 @@ const pgErr = (e: any) => {
   const status = code === '28000' ? 401 : code === '42501' ? 403 : code === 'P0002' ? 404 : 400;
   return new HttpErr(status, { code, message: e?.message ?? String(e), details: e?.detail ?? null, hint: null });
 };
-const OPS: Record<string, string> = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
-
-async function restGet(sub: string, url: URL, headers: http.IncomingHttpHeaders) {
-  const sel = url.searchParams.get('select') ?? '*';
-  const cols = sel === '*' ? ['*'] : sel.split(',').map((c) => c.trim());
-  for (const c of cols) if (c !== '*' && !COLS.includes(c)) throw new HttpErr(400, { code: '42703', message: `column ${c} does not exist` });
-  const where: string[] = []; const params: unknown[] = []; let orderBy = ''; let limit: number | undefined; let offset = 0;
-  for (const [k, v] of url.searchParams) {
-    if (k === 'select') continue;
-    if (k === 'order') { orderBy = v.split(',').map((o) => { const [c, d] = o.split('.'); if (!COLS.includes(c)) throw new HttpErr(400, { message: 'bad order' }); return `${c} ${d === 'desc' ? 'desc' : 'asc'}`; }).join(', '); continue; }
-    if (k === 'limit') { limit = Number(v); continue; }
-    if (k === 'offset') { offset = Number(v); continue; }
-    if (!COLS.includes(k)) throw new HttpErr(400, { code: 'PGRST100', message: `unsupported filter ${k}` });
-    const dot = v.indexOf('.'); const op = v.slice(0, dot); const val = v.slice(dot + 1);
-    if (op in OPS) { params.push(val); where.push(`${k}::text ${OPS[op]} $${params.length}`.replace(/^(seq|version)::text/, '$1')); if (k === 'seq' || k === 'version') params[params.length - 1] = Number(val); }
-    else if (op === 'in') { const list = val.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, '')); params.push(list); where.push(`${k}::text = any($${params.length}::text[])`); }
-    else if (op === 'is') where.push(`${k} is ${val === 'null' ? 'null' : val === 'true' ? 'true' : 'false'}`);
-    else throw new HttpErr(400, { code: 'PGRST100', message: `unsupported operator ${op}` });
-  }
-  const range = /^(\d+)-(\d+)?$/.exec(String(headers['range'] ?? ''));
-  if (range) { offset = Number(range[1]); if (range[2]) limit = Number(range[2]) - offset + 1; }
-  const sql = `select ${cols.join(',')} from public.records${where.length ? ' where ' + where.join(' and ') : ''}${orderBy ? ' order by ' + orderBy : ''}${limit !== undefined ? ` limit ${limit | 0}` : ''}${offset ? ` offset ${offset | 0}` : ''}`;
-  let rows: any[];
-  try { rows = await asUser(db, sub).query(sql, params); } catch (e) { throw pgErr(e); }
-  stats.pulls++;
-  return rows;
-}
-
 async function rpc(sub: string, fn: string, args: Record<string, unknown>) {
   stats.rpc[fn] = (stats.rpc[fn] ?? 0) + 1;
   const s = asUser(db, sub);
   try {
     if (fn === 'list_backups') {
       return await s.query(`select taken_on::text as taken_on, row_count, kind, created_at from public.list_backups(p_include_safety => $1)`, [args.p_include_safety ?? false]);
+    }
+    if (fn === 'pull_changes') {
+      const rows = await s.query(`select * from public.pull_changes(p_after => $1, p_limit => $2)`, [Number(args.p_after ?? 0), Number(args.p_limit ?? 1000)]);
+      stats.pulls++;
+      return rows.map((r: any) => ({ ...r, version: Number(r.version), seq: Number(r.seq), updated_at: new Date(r.updated_at).toISOString() }));
     }
     if (fn === 'push_records' || fn === 'take_backup' || fn === 'restore_backup') {
       const keys = Object.keys(args);
@@ -100,23 +77,27 @@ async function rpc(sub: string, fn: string, args: Record<string, unknown>) {
 }
 
 /* ---------- realtime (Phoenix) ---------- */
+/** Every change of one user after `since` (live rows and tombstones), with the typed table it lives in. */
+async function changesOf(user: string, since: number) {
+  return asAdmin(db).query(`select c.collection, c.id, c.deleted, c.version::int as version, c.seq::int as seq,
+                                   case when c.deleted then 'deleted_items' else g.table_name end as tbl
+                              from public._changes($1, $2, null, false) c join public._sync_registry g on g.collection = c.collection order by c.seq`, [user, since]);
+}
 async function broadcast(user: string) {
   const since = lastBroadcast.get(user) ?? -1;
-  let rows: any[];
-  if (since < 0) { // first broadcast for the user: only what happens from now on matters; baseline = max(seq) before this write is unknown, so send everything new since the earliest socket join
-    rows = await asAdmin(db).query(`select * from public.records where user_id = $1 order by seq`, [user]);
-  } else rows = await asAdmin(db).query(`select * from public.records where user_id = $1 and seq > $2 order by seq`, [user, since]);
+  let rows = await changesOf(user, Math.max(since, 0));
   if (!rows.length) return;
-  lastBroadcast.set(user, Math.max(...rows.map((r) => Number(r.seq))));
-  if (since < 0) { const jr = joinBaseline.get(user); rows = jr === undefined ? rows : rows.filter((r) => Number(r.seq) > jr); }
+  lastBroadcast.set(user, Math.max(...rows.map((r: any) => r.seq)));
+  if (since < 0) { const jr = joinBaseline.get(user); rows = jr === undefined ? rows : rows.filter((r: any) => r.seq > jr); }
   for (const r of rows) {
-    const rec = { ...r, seq: Number(r.seq), version: Number(r.version), updated_at: new Date(r.updated_at).toISOString() };
-    const type = rec.version === 1 ? 'INSERT' : 'UPDATE';
+    // what Supabase sends for a typed table: the row's own columns (here the key ones), not the app's JSON
+    const rec = { user_id: user, id: r.id, collection: r.collection, version: r.version, seq: r.seq, updated_at: new Date().toISOString() };
+    const type = r.version === 1 ? 'INSERT' : 'UPDATE';
     for (const s of sockets) {
       if (s.user !== user || offline) continue;
       for (const j of s.joins) for (const f of j.filters) {
-        if (f.event !== '*' && f.event !== type) continue;
-        const data = { schema: 'public', table: 'records', commit_timestamp: new Date().toISOString(), type, columns: COLS.map((name) => ({ name, type: 'text' })), record: rec, old_record: type === 'UPDATE' ? { user_id: user, collection: rec.collection, id: rec.id } : {}, errors: null };
+        if ((f.event !== '*' && f.event !== type) || (f.table && f.table !== r.tbl)) continue;
+        const data = { schema: 'public', table: r.tbl, commit_timestamp: new Date().toISOString(), type, columns: Object.keys(rec).map((name) => ({ name, type: 'text' })), record: rec, old_record: type === 'UPDATE' ? { user_id: user, id: r.id } : {}, errors: null };
         s.ws.send(JSON.stringify([j.joinRef, null, j.topic, 'postgres_changes', { ids: [f.id], data }]));
       }
     }
@@ -124,8 +105,8 @@ async function broadcast(user: string) {
 }
 const joinBaseline = new Map<string, number>(); // user -> max seq at the time of the latest socket join (rows at/below it are not "news")
 async function noteBaseline(user: string) {
-  const r = await asAdmin(db).query(`select coalesce(max(seq),0) as m from public.records where user_id = $1`, [user]);
-  const m = Number(r[0].m);
+  const r = await changesOf(user, 0);
+  const m = r.length ? Math.max(...r.map((x: any) => x.seq)) : 0;
   if (!lastBroadcast.has(user)) { lastBroadcast.set(user, m); joinBaseline.set(user, m); }
 }
 
@@ -195,7 +176,7 @@ const server = http.createServer(async (req, res) => {
       if (op === 'session') { const id = url.searchParams.get('id')!; return send(res, 200, sessionJson(id, url.searchParams.get('email') ?? 'x@e2e.test')); }
       if (op === 'snapshot') {
         const id = url.searchParams.get('user')!; const all = url.searchParams.get('all') === '1';
-        const rows = await asAdmin(db).query(`select collection, id, data, deleted, version, seq::int as seq, device_id from public.records where user_id = $1 ${all ? '' : 'and not deleted'} order by seq`, [id]);
+        const rows = await asAdmin(db).query(`select collection, id, data, deleted, version::int as version, seq::int as seq, device_id from public._changes($1, 0, null, $2) order by seq`, [id, !all]);
         return send(res, 200, rows);
       }
       if (op === 'stats') return send(res, 200, { ...stats, sockets: sockets.size });
@@ -233,13 +214,6 @@ const server = http.createServer(async (req, res) => {
         const fn = path.slice('/rest/v1/rpc/'.length);
         const args = bodyText ? JSON.parse(bodyText) : Object.fromEntries(url.searchParams);
         return send(res, 200, await rpc(sub, fn, args));
-      }
-      if (path === '/rest/v1/records' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const rows = await restGet(sub, url, req.headers);
-        const single = String(req.headers.accept ?? '').includes('vnd.pgrst.object');
-        const hdr: Record<string, string> = rows.length ? { 'content-range': `0-${rows.length - 1}/*` } : { 'content-range': '*/0' };
-        if (single) return rows.length === 1 ? send(res, 200, rows[0], hdr) : send(res, 406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' });
-        return send(res, 200, rows, hdr);
       }
       return send(res, 403, { code: '42501', message: 'direct writes are not allowed: use push_records' });
     }

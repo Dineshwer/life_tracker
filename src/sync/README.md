@@ -1,6 +1,6 @@
 # Ledger sync engine
 
-The database (`public.records`) is the source of truth. The browser keeps a disposable cache: the persisted zustand store and the
+The database (one typed table per collection plus `deleted_items`, see `docs/SCHEMA.md`) is the source of truth. The browser keeps a disposable cache: the persisted zustand store and the
 per-user metadata `ledger-sync-v2-<userId>` (cursor `seq`, per item `{version, base}`). Wiping both loses nothing.
 
 ## Cycle (`syncNow`, under the cross-tab lock)
@@ -8,8 +8,8 @@ per-user metadata `ledger-sync-v2-<userId>` (cursor `seq`, per item `{version, b
    The old `ledger-sync-<uid>` snapshot is used once as merge base, then removed.
 2. Push pending items (batches of 500, `base_version`). Pending = local JSON differs from base, new items, confirmed items missing locally.
    ok: record version+base. conflict: three-way merge, push again (max 5 rounds). gone: drop local item. rejected: quarantined until the item changes.
-3. Pull `seq > cursor - 50` in pages of 1000 (up to 4 push+pull rounds per cycle), apply, then advance the cursor. Rows with version <= known are skipped (echoes, overlap).
-4. Realtime rows go through the same apply function; polling every 20 s when realtime is down and every 60 s while live (a full catch-up pull runs whenever realtime (re)connects). Local edits are pushed 600 ms after the last change. Errors back off 1 s .. 5 min with jitter.
+3. Pull with `pull_changes(cursor - 50, 1000)` (the only read path; rows of every table merged by one `seq`) in pages of 1000 (up to 4 push+pull rounds per cycle), apply, then advance the cursor. Rows with version <= known are skipped (echoes, overlap).
+4. Realtime is only a nudge: an INSERT/UPDATE event on any item table or `deleted_items` makes the adapter (`remote.ts`) fetch everything after the highest seq it has seen with `pull_changes`, and those rows go through the same apply function (DELETE events are not subscribed: Supabase cannot filter them by user); polling every 20 s when realtime is down and every 60 s while live (a full catch-up pull runs whenever realtime (re)connects). Local edits are pushed 600 ms after the last change. Errors back off 1 s .. 5 min with jitter.
 
 ## Merge rules (`mergeThreeWay`, per top-level field)
 changed only locally: local; only remotely: remote; both differently: SERVER value + `server-won` ConflictEntry holding the local value.

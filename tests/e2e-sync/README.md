@@ -10,10 +10,9 @@ Dev dependencies used: `ws`, `@types/ws` (added), `@electric-sql/pglite`, `vite-
 
 ## Architecture
 - `mockSupabase.ts` (started by the Playwright `webServer` via `vite-node`, port 54329): Node http + PGlite running ALL
-  `supabase/migrations` through `tests/unit/db/harness.ts` (`createDb`, `asUser`). Speaks PostgREST (`GET /rest/v1/records` with
-  `select/eq/gt/in/order/limit/offset/Range`), RPC (`push_records`, `take_backup`, `list_backups`, `restore_backup`, run as the JWT `sub`
-  so RLS and SECURITY DEFINER are real), minimal GoTrue (`/auth/v1/token`, `/user`, `/logout`), CORS, and a Phoenix realtime websocket
-  (`/realtime/v1/websocket`: join ack with `postgres_changes` bindings, heartbeat, INSERT/UPDATE events after each write RPC).
+  `supabase/migrations` through `tests/unit/db/harness.ts` (`createDb`, `asUser`). Speaks PostgREST RPC only (`pull_changes`, `push_records`, `take_backup`,
+  `list_backups`, `restore_backup`, run as the JWT `sub` so RLS and SECURITY DEFINER are real; any other `/rest/v1/` request gets 403), minimal GoTrue (`/auth/v1/token`, `/user`, `/logout`), CORS, and a Phoenix realtime websocket
+  (`/realtime/v1/websocket`: join ack with `postgres_changes` bindings, heartbeat, an INSERT/UPDATE event per changed row on its typed table or `deleted_items` after each write RPC; the app treats it as a nudge and calls `pull_changes`).
 - Controls: `/__test/reset`, `offline?on=1` (kills every connection, refuses requests), `latency?ms=`, `auth-fail?on=1` (401 on REST/token,
   websocket refused), `drop-realtime[?block=1|0]`, `user` (creates a user, returns a minted HS256 JWT + refresh token), `session?id=&email=`,
   `snapshot?user=[&all=1]`, `stats`, `sockets?user=`.

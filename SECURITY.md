@@ -9,16 +9,16 @@ This is a personal project. If you find a problem, contact the repository owner 
 
 | Threat | Mitigation |
 |---|---|
-| Another signed-in user reads or changes my rows | Row level security on `public.records` and `record_backups` (`auth.uid() = user_id`). Clients have `SELECT` only; every write goes through `push_records()` / backup RPCs, which are SECURITY DEFINER with a fixed `search_path`, check `auth.uid()` themselves and filter every statement by it. |
+| Another signed-in user reads or changes my rows | Row level security on every data table (the typed item tables, their child tables, `deleted_items`) and `record_backups` (`auth.uid() = user_id`). Clients have `SELECT` only; reads go through `pull_changes()` and every write through `push_records()` / backup RPCs, which are SECURITY DEFINER with a fixed `search_path`, check `auth.uid()` themselves and filter every statement by it. Internal helper functions (names starting with `_`) take a user id, so EXECUTE on them is revoked from `public`/`anon`/`authenticated` (fixed 2026-12-03). Realtime subscribes to INSERT/UPDATE only, filtered by user; DELETE events are not used because Supabase cannot filter them by user. |
 | Anyone with the app's keys | The **publishable key is public by design** (it is in the JS bundle). It identifies the project; it grants only the `anon`/`authenticated` roles, which can do nothing without a valid user JWT and can then only touch that user's own rows through the allowed functions. It cannot read other users, run maintenance jobs (`run_nightly_backup`, `purge_tombstones` are revoked from clients), change the schema or bypass RLS. |
-| Client bug or tampered client corrupts data | Server-owned `version`/`seq`/`updated_at`, optimistic concurrency, collection allow-list, id and size (600,000 bytes per item) checks (DB CHECK constraints). Tombstones and 14 daily snapshots allow recovery. Loaded and imported data is validated client-side. |
+| Client bug or tampered client corrupts data | Server-owned `version`/`seq`/`updated_at`, optimistic concurrency, collection allow-list, id and size (600,000 bytes per item) checks, typed columns with CHECK rules. Tombstones and 14 daily snapshots allow recovery. Loaded and imported data is validated client-side. |
 | XSS / injected script | CSP `script-src 'self'` (no inline scripts, no eval), React escaping, no `dangerouslySetInnerHTML` of user content, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`. |
 | Clickjacking | `frame-ancestors 'none'` and `X-Frame-Options: DENY`. |
 | Downgrade / sniffing | HSTS (2 years, includeSubDomains), `upgrade-insecure-requests`, `X-Content-Type-Options: nosniff`. |
 | Sensors and powerful APIs | Permissions-Policy disables camera, microphone, geolocation, payment, USB; YouTube embeds keep only encrypted-media, picture-in-picture, fullscreen. |
 | Cross-window attacks | `Cross-Origin-Opener-Policy: same-origin`. (COEP is intentionally not set: it would block YouTube embeds and thumbnails.) |
 | Stolen device | Sessions live in browser storage like any web app; sign out revokes the session. Journal data is not encrypted at rest in the browser or (beyond Supabase's disk encryption) in the database. |
-| (Verification) RLS, grants and functions | Tested on PGlite and a mock server only; never run on a real Supabase project. After applying the SQL, run the checks in `docs/OWNER_RUNBOOK.md` ("Check the database"). |
+| (Verification) RLS, grants and functions | Tested on PGlite and a mock server (`tests/unit/db/typed.test.ts`). The typed tables were applied to production on 2026-12-03; after applying SQL, run the checks in `docs/OWNER_RUNBOOK.md` ("Check the database"). |
 | Dependency vulnerabilities | `npm audit` in CI (informational); see accepted findings below. |
 
 ## Keys and secrets

@@ -1,4 +1,4 @@
-import { createDb, createUser, applyMigrations, applyAllSql, asAdmin } from '../db/harness';
+import { createDb, createUser, applyLegacyMigrations, applyLegacySql, asAdmin } from '../db/harness';
 import { pgOldDb, OldClient } from './oldClient';
 import { oldState, legacyKeys } from './fixtures';
 import { serverRows } from './device';
@@ -24,7 +24,8 @@ export async function oldWorld(opts: { seedN?: number } = {}) {
   const clock = new TestClock();
   return { db, laptop, clock, legacy: legacyKeys('laptop'), rowsBeforeUpgrade: await serverRows(db, UID) };
 }
-export { applyMigrations, applyAllSql, asAdmin, serverRows };
+/* These scenarios test the 2026-11 upgrade of the public.records era (0001 -> 0007). 0008/0009 (typed tables) are tested in tests/unit/db/typed.test.ts. */
+export { applyLegacyMigrations as applyMigrations, applyLegacySql as applyAllSql, asAdmin, serverRows };
 
 /** the candidate SQL fix for DEFECT-A: give the legacy settings row the `id` the new validator requires (idempotent; bumps version/seq via the trigger only when it changes anything) */
 export async function backfillMetaId(db: any) {

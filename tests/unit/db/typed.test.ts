@@ -1,4 +1,4 @@
-/* Typed tables (supabase/drafts/0008_typed_tables.sql) on PGlite.
+/* Typed tables (supabase/migrations/0008_typed_tables.sql, 0009_drop_legacy_records.sql) on PGlite.
    - every schema fixture (typical, edge, nulls, extras) survives push -> pull exactly
    - sync semantics are unchanged: ok / conflict / gone / rejected, deletes, resurrect, cursor
    - the copy from public.records keeps data, versions, seqs and deleted items, and aborts on any difference
@@ -9,14 +9,16 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
-import { createDb, createUser, asUser, asAdmin, item, SUPABASE_DIR } from './harness';
+import { createDb, createUser, asUser, asAdmin, applyAllSql, item, SUPABASE_DIR } from './harness';
 import { FIXTURES, VALID_GROUPS, syncId } from '../schema/fixtures';
 import { firstDiff } from '../schema/roundtrip';
 import { COLLECTIONS, type RemoteRow } from '../../../src/sync/types';
 
-const TYPED_SQL = readFileSync(join(SUPABASE_DIR, 'drafts', '0008_typed_tables.sql'), 'utf8');
+const TYPED_SQL = readFileSync(join(SUPABASE_DIR, 'migrations', '0008_typed_tables.sql'), 'utf8');
+const DROP_SQL = readFileSync(join(SUPABASE_DIR, 'migrations', '0009_drop_legacy_records.sql'), 'utf8');
 const applyTyped = (db: PGlite) => db.exec(TYPED_SQL);
-async function typedDb() { const db = await createDb(); await applyTyped(db); return db; }
+/** The production schema: every migration (0001-0009). */
+async function typedDb() { return createDb(); }
 
 type Row = { collection: string; id: string; data: Record<string, unknown>; deleted: boolean; version: number; seq: number };
 const pullAll = async (db: PGlite, uid: string, after = 0): Promise<Row[]> => {
@@ -134,6 +136,22 @@ describe('typed tables: sync semantics', () => {
     await expect(asUser(db, null).rpc('pull_changes', { p_after: 0 })).rejects.toThrow();
   });
 
+  it('no internal function can be called by a client (they take a user id and skip every check)', async () => {
+    const db = await typedDb(); const a = await createUser(db); const b = await createUser(db);
+    const open = await asAdmin(db).query(`select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like '\\_%'
+                                            and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`);
+    expect(open.map((r) => r.f)).toEqual([]);
+    // the attack the review demonstrated: user B (or anyone) writing user A's rows through an _apply_ function
+    await expect(asUser(db, b).rpc('_apply_preferences', { p_uid: a, p_id: 'k', d: { id: 'k', value: 'HACKED' }, p_dev: 'x' })).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, null).rpc('_apply_preferences', { p_uid: a, p_id: 'k', d: { id: 'k', value: 'HACKED' }, p_dev: 'x' })).rejects.toThrow(/permission denied/);
+    expect(await pullAll(db, a)).toEqual([]);
+    // the public API still works
+    expect((await asUser(db, a).push([item('kv', 'k', { id: 'k', value: 'ok' })]))[0].status).toBe('ok');
+    for (const fn of ['pull_changes', 'list_backups', 'take_backup']) {
+      expect((await asAdmin(db).query(`select has_function_privilege('authenticated', p.oid, 'execute') as ok from pg_proc p where p.proname = $1`, [fn]))[0].ok, fn).toBe(true);
+    }
+  });
+
   it('backup and restore through the typed tables', async () => {
     const db = await typedDb(); const uid = await createUser(db); const s = asUser(db, uid);
     await s.push([item('kv', 'a', { id: 'a', value: '1' }), item('kv', 'b', { id: 'b', value: '2', note: 'kept' })]);
@@ -148,8 +166,8 @@ describe('typed tables: sync semantics', () => {
 });
 
 describe('typed tables: copy from public.records', () => {
-  it('keeps data, versions, seqs and deleted items; cursors stay valid', async () => {
-    const db = await createDb(); const uid = await createUser(db); const other = await createUser(db);
+  it('keeps data, versions, seqs and deleted items; cursors stay valid; 0009 then removes public.records', async () => {
+    const db = await createDb({ upTo: 'legacy' }); const uid = await createUser(db); const other = await createUser(db);
     const rows: Parameters<typeof loadRecords>[2] = []; let seq = 10;
     for (const c of COLLECTIONS) for (const it of [...FIXTURES[c].typical, ...FIXTURES[c].extras]) {
       const id = syncId(c, it); if (rows.some((r) => r.collection === c && r.id === id)) continue;
@@ -180,10 +198,52 @@ describe('typed tables: copy from public.records', () => {
     // the old table is frozen
     await expect(asAdmin(db).query(`delete from public.records`)).rejects.toThrow(/frozen/);
     expect((await asAdmin(db).query(`select * from public.verify_migration() where live_missing + live_different + tombstones_missing > 0`))).toEqual([]);
+
+    // 0009: the old table and its helpers go; the data and the sync API stay exactly as they were
+    const snapshot = await pullAll(db, uid);
+    await db.exec(DROP_SQL);
+    expect(await asAdmin(db).query(`select to_regclass('public.records') t, to_regclass('public.records_seq') s, to_regclass('public.migration_skipped') m`)).toEqual([{ t: null, s: null, m: null }]);
+    expect(await asAdmin(db).query(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname in ('_row_json','_item_valid','records_before_write','_records_frozen','verify_migration')`)).toEqual([]);
+    expect(await pullAll(db, uid)).toEqual(snapshot);
+    const [w2] = await asUser(db, uid).push([item('kv', 'after-drop', { id: 'after-drop', value: '1' })]);
+    expect(w2.status).toBe('ok');
+    expect(Number((await asUser(db, uid).rpc('take_backup')).row_count)).toBeGreaterThan(0);
+    await db.exec(DROP_SQL); // running it again is harmless
   }, 120_000);
 
+  it('0009 refuses to drop public.records while one of its items has no copy', async () => {
+    const db = await createDb({ upTo: 'legacy' }); const uid = await createUser(db);
+    await loadRecords(db, uid, [{ collection: 'kv', id: 'a', data: { id: 'a', value: '1' }, deleted: false, version: 1, seq: 1 },
+                                { collection: 'kv', id: 'b', data: { id: 'b', value: '2' }, deleted: false, version: 1, seq: 2 }]);
+    await applyTyped(db);
+    await db.exec(`alter table public.preferences disable trigger all; delete from public.preferences where key = 'b'; alter table public.preferences enable trigger all;`);
+    await expect(db.exec(DROP_SQL)).rejects.toThrow(/1 item\(s\) of public.records have no copy/);
+    expect(await asAdmin(db).query(`select to_regclass('public.records') is not null as kept`)).toEqual([{ kept: true }]);
+  });
+
+  it('apply-all.sql runs on a fresh database and again on a database full of data without changing anything', async () => {
+    const db = await createDb({ upTo: 'stubs' });
+    await applyAllSql(db);
+    const uid = await createUser(db); const s = asUser(db, uid);
+    await s.push([item('kv', 'k', { id: 'k', value: 'v' }), item('habits', 'h', { id: 'h', name: 'H', stat: 'mind', cadence: { type: 'daily' }, xp: 5 }), item('xp', 'gone', {}, 0, true)]);
+    const before = await pullAll(db, uid);
+    await applyAllSql(db);   // the whole chain again: 0001 recreates an empty records table, 0008 finds nothing to copy, 0009 removes it
+    expect(await asAdmin(db).query(`select to_regclass('public.records') is null as gone`)).toEqual([{ gone: true }]);
+    expect(await pullAll(db, uid)).toEqual(before);
+    const [w] = await s.push([item('kv', 'k', { id: 'k', value: 'w' }, 1)]);
+    expect([w.status, Number(w.row.version)]).toEqual(['ok', 2]);
+    expect(Number(w.row.seq)).toBeGreaterThan(Math.max(...before.map((r) => r.seq)));
+  });
+
+  it('a fresh database (all migrations, nothing to copy) ends on the typed tables with no public.records', async () => {
+    const db = await createDb();
+    expect(await asAdmin(db).query(`select to_regclass('public.records') r, to_regclass('public.habits') is not null h, to_regclass('public.deleted_items') is not null d`)).toEqual([{ r: null, h: true, d: true }]);
+    const uid = await createUser(db);
+    expect((await asUser(db, uid).push([item('kv', 'k', { id: 'k', value: 'v' })]))[0].status).toBe('ok');
+  });
+
   it('a row that cannot be mapped aborts everything (nothing changes)', async () => {
-    const db = await createDb(); const uid = await createUser(db);
+    const db = await createDb({ upTo: 'legacy' }); const uid = await createUser(db);
     await loadRecords(db, uid, [
       { collection: 'kv', id: 'ok', data: { id: 'ok', value: '1' }, deleted: false, version: 1, seq: 1 },
       { collection: 'habits', id: 'broken', data: { id: 'broken', name: 'x' }, deleted: false, version: 1, seq: 2 },
@@ -214,13 +274,15 @@ describe.skipIf(!EXPORT || !existsSync(EXPORT))('rehearsal on the real export', 
       collection: l[col('collection')], id: l[col('id')], data: JSON.parse(l[col('data')]), deleted: l[col('deleted')] === 'true',
       version: Number(l[col('version')]), seq: Number(l[col('seq')]), created_at: l[col('created_at')], updated_at: l[col('updated_at')], device_id: l[col('device_id')] || null,
     }));
-    const db = await createDb(); const uid = await createUser(db);
+    const db = await createDb({ upTo: 'legacy' }); const uid = await createUser(db);
     await loadRecords(db, uid, rows);
     await applyTyped(db);   // throws (and changes nothing) on any difference
     const report = await asAdmin(db).query(`select v.*, e.rows_with_extra, e.fields from public.verify_migration() v
       left join public._sync_registry g on g.collection = v.collection left join public.extra_usage() e on e.table_name = g.table_name order by 1`);
     console.table(report.map((r) => ({ ...r, fields: r.fields ?? '' })));
     expect(report.every((r) => Number(r.live_missing) === 0 && Number(r.live_different) === 0 && Number(r.tombstones_missing) === 0)).toBe(true);
+    expect((await pullAll(db, uid)).length).toBe(rows.length);
+    await db.exec(DROP_SQL);
     expect((await pullAll(db, uid)).length).toBe(rows.length);
   }, 120_000);
 });
@@ -230,28 +292,35 @@ import { createSupabaseRemote, TYPED_TABLES } from '../../../src/sync/remote';
 import { pgliteClient } from '../pgliteClient';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/** A client whose realtime channel records the bindings and lets the test fire events. */
+function recordingClient(db: PGlite, uid: string) {
+  const handlers: { event: string; table: string; fn: (p: unknown) => void }[] = []; const ref: { status?: (s: string) => void } = {};
+  const base = pgliteClient(db, uid, { pullChanges: true });
+  const fakeChannel = { on: (_e: string, f: { event: string; table: string }, fn: (p: unknown) => void) => { handlers.push({ event: f.event, table: f.table, fn }); return fakeChannel; },
+                        subscribe: (cb: (s: string) => void) => { ref.status = cb; return fakeChannel; } };
+  const client = { ...base, channel: () => fakeChannel, removeChannel: async () => 'ok' } as unknown as SupabaseClient;
+  return { client, handlers, fire: (table: string) => handlers.find((h) => h.table === table)!.fn({ new: {} }), status: (s: string) => ref.status?.(s) };
+}
+
 describe('app adapter on typed tables', () => {
   it('pulls through pull_changes and turns realtime events into fetched rows', async () => {
     const db = await typedDb(); const uid = await createUser(db);
-    // a client whose realtime channel records the bindings and lets the test fire events
-    const handlers: { table: string; fn: (p: unknown) => void }[] = []; let status: ((s: string) => void) | undefined;
-    const base = pgliteClient(db, uid, { pullChanges: true });
-    const fakeChannel = { on: (_e: string, f: { table: string }, fn: (p: unknown) => void) => { handlers.push({ table: f.table, fn }); return fakeChannel; },
-                          subscribe: (cb: (s: string) => void) => { status = cb; return fakeChannel; } };
-    const client = { ...base, channel: () => fakeChannel, removeChannel: async () => 'ok' } as unknown as SupabaseClient;
-    const a = createSupabaseRemote(client, uid);
+    const rc = recordingClient(db, uid); const handlers = rc.handlers;
+    const a = createSupabaseRemote(rc.client, uid);
     const b = createSupabaseRemote(pgliteClient(db, uid, { pullChanges: true }), uid);
     const task = (title: string) => ({ id: 't1', title, done: false, context: 'job', tags: ['x'], effort: 2, stat: 'skill' });
 
     await a.push([{ collection: 'tasks', id: 't1', data: task('first'), deleted: false, base_version: 0 }], 'a');
     expect((await a.pull(0, 100)).map((r) => r.data)).toEqual([task('first')]);
-    expect(a.pullMode()).toBe('rpc');
 
     const got: RemoteRow[] = []; const statuses: string[] = [];
     const off = a.subscribe((r) => got.push(r), (s) => statuses.push(s));
     await new Promise((r) => setTimeout(r, 100));
-    expect(handlers.map((h) => h.table).sort()).toEqual([...TYPED_TABLES].sort());
-    status?.('SUBSCRIBED'); expect(statuses).toEqual(['live']);
+    // INSERT and UPDATE on every typed table; never DELETE (Supabase cannot filter those by user)
+    expect(handlers.filter((h) => h.event === 'INSERT').map((h) => h.table).sort()).toEqual([...TYPED_TABLES].sort());
+    expect(handlers.filter((h) => h.event === 'UPDATE').map((h) => h.table).sort()).toEqual([...TYPED_TABLES].sort());
+    expect(handlers.some((h) => h.event === 'DELETE' || h.event === '*')).toBe(false);
+    rc.status('SUBSCRIBED'); expect(statuses).toEqual(['live']);
 
     // device b edits; the event only says "tasks changed", the adapter fetches the real row
     await b.push([{ collection: 'tasks', id: 't1', data: task('second'), deleted: false, base_version: 1 }], 'b');
@@ -266,5 +335,34 @@ describe('app adapter on typed tables', () => {
     await new Promise((r) => setTimeout(r, 600));
     expect(got.at(-1)).toMatchObject({ id: 't1', deleted: true, version: 3 });
     off();
+  });
+
+  it('live updates work even when the first pull returned nothing (an up-to-date device, or a brand-new account)', async () => {
+    const db = await typedDb(); const uid = await createUser(db);
+    const b = createSupabaseRemote(pgliteClient(db, uid, { pullChanges: true }), uid);
+    await b.push([{ collection: 'kv', id: 'old', data: { id: 'old', value: '1' }, deleted: false, base_version: 0 }], 'b');
+    const cursor = (await b.pull(0, 100))[0].seq;
+    // device a opens with that cursor: its pull (from cursor - 50 in the engine; here: the cursor) returns no rows
+    const rc = recordingClient(db, uid); const a = createSupabaseRemote(rc.client, uid);
+    expect(await a.pull(cursor, 100)).toEqual([]);
+    const got: RemoteRow[] = []; const off = a.subscribe((r) => got.push(r), () => {});
+    await new Promise((r) => setTimeout(r, 100));
+    await b.push([{ collection: 'kv', id: 'new', data: { id: 'new', value: '2' }, deleted: false, base_version: 0 }], 'b');
+    rc.fire('preferences');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(got.map((r) => r.id)).toEqual(['new']);   // only what is new, nothing from before the cursor
+    off();
+
+    // a brand-new account: nothing on the server at all
+    const fresh = await createUser(db);
+    const rc2 = recordingClient(db, fresh); const c = createSupabaseRemote(rc2.client, fresh);
+    expect(await c.pull(0, 100)).toEqual([]);
+    const got2: RemoteRow[] = []; const off2 = c.subscribe((r) => got2.push(r), () => {});
+    await new Promise((r) => setTimeout(r, 100));
+    await createSupabaseRemote(pgliteClient(db, fresh, { pullChanges: true }), fresh).push([{ collection: 'kv', id: 'x', data: { id: 'x', value: '1' }, deleted: false, base_version: 0 }], 'other');
+    rc2.fire('preferences');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(got2.map((r) => r.id)).toEqual(['x']);
+    off2();
   });
 });

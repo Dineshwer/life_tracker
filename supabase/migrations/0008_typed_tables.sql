@@ -1,6 +1,6 @@
 -- 0008: typed tables. Replaces the generic public.records (collection + data jsonb) with one real table per kind of data.
--- Read docs/SCHEMA.md first. Run the WHOLE file once in the Supabase SQL editor (it is one transaction: all or nothing),
--- together with the app release whose src/sync/remote.ts uses pull_changes. "Back up now" in the app first.
+-- Read docs/SCHEMA.md first. Applied to production on 2026-12-03 (one transaction: all or nothing). 0009 then removed public.records.
+-- On a fresh database it simply runs after 0001-0007 (nothing to copy).
 --
 -- Owner decisions (2026-12-03):
 --   * links between items (habit_logs.habit_id, tasks.parent_id, routine_blocks.habit_id) are indexed, NOT enforced
@@ -10,7 +10,7 @@
 --   * deleted items are carried over; they live in public.deleted_items, so the typed tables hold live data only
 --   * numbers are decimals (numeric), as the app allows
 --   * body progress photos are gone (no column; an old photo would land in `extra`)
---   * public.records is frozen read-only at the end; rename it to records_legacy after 2 weeks, drop it after 3 months
+--   * public.records is frozen read-only at the end, and dropped by 0009 once the copy is confirmed
 --
 -- Sections: 1 types, sequence, registry   2 helpers   3 tables   4 JSON <-> row mapping   5 generic read/write
 --           6 copy from public.records   7 verification (aborts everything on any difference)   8 cutover   9 report
@@ -1302,6 +1302,17 @@ create or replace function public._records_frozen() returns trigger language plp
 begin raise exception 'public.records is frozen: Ledger now stores data in typed tables (see docs/SCHEMA.md)' using errcode = 'LD002'; end $$;
 drop trigger if exists records_frozen on public.records;
 create trigger records_frozen before insert or update or delete on public.records for each statement execute function public._records_frozen();
+
+-- Lock every internal helper (name starting with _): Postgres grants EXECUTE on new functions to PUBLIC, and the SECURITY DEFINER
+-- _apply_* functions take a user id as an argument, so a client calling them directly could write another user's rows.
+-- (Added 2026-12-03 after review; applied to production as a hotfix the same night.) Clients keep push_records, pull_changes and the backup RPCs.
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like '\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+  end loop;
+end $$;
 
 -- ===================================================================================================================
 -- 9. REPORT (the SQL editor shows the result of the last statement). Expect every *_missing / *_different column = 0.

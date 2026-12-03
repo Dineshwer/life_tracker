@@ -15,10 +15,3 @@ describe('mergeThreeWay', () => {
   });
 });
 
-import { world } from './engine/harness';
-describe('info().pullMode', () => {
-  it('is taken from the remote when it reports one', async () => {
-    const w = world(); const d = w.make('A'); (d.remote as unknown as { pullMode: () => string }).pullMode = () => 'table';
-    await d.boot(); expect((d.engine.info() as { pullMode?: string }).pullMode).toBe('table'); d.stop();
-  });
-});
