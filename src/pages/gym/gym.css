@@ -23,9 +23,6 @@
 .gym-btn-ghost:hover { border-color: var(--body); box-shadow: none; }
 .gym-btn-sm { min-height: 36px; padding: 6px 14px; font-size: 0.8rem; }
 .gym-btn-lg { min-height: 56px; flex: 1; font-size: 1.05rem; border-radius: calc(var(--r-control) * 1.4); }
-.gym-filebtn { display: inline-flex; align-items: center; cursor: pointer; }
-.gym-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.gym-file:focus-visible + .gym-filebtn { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .gym-input, .gym-select, .gym-mini, .gym-date input { background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r-control); padding: 11px 13px; font-size: 1rem; min-height: 46px; width: 100%; box-shadow: 0 1px 2px color-mix(in srgb, black 16%, transparent) inset; transition: border-color .18s var(--ease), box-shadow .18s var(--ease); }
 .gym-input:focus, .gym-select:focus, .gym-mini:focus, .gym-date input:focus { outline: none; border-color: var(--body); box-shadow: 0 0 0 3px color-mix(in srgb, var(--body) 22%, transparent); }
@@ -152,14 +149,6 @@
 .gym-meas li:last-child { border-bottom: 0; }
 .gym-meas li > :nth-child(2) { margin-left: auto; }
 .gym-delta { color: var(--accent-2); font-size: 0.75rem; }
-.gym-photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 16px; }
-@media (min-width: 700px) { .gym-photos { grid-template-columns: repeat(3, 1fr); gap: 24px; } }
-.gym-polaroid { margin: 0; padding: 8px 8px 4px; background: color-mix(in srgb, white 86%, var(--accent-2)); border-radius: calc(var(--r-control) * .3); box-shadow: var(--shadow); transform: rotate(var(--rot, 0deg)); transition: transform .3s var(--ease); }
-.gym-polaroid:hover { transform: rotate(0) translateY(-3px) scale(1.02); }
-.gym-polaroid img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; border-radius: calc(var(--r-control) * .1); filter: saturate(.92); }
-.gym-polaroid figcaption { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
-.gym-polaroid .label { color: color-mix(in srgb, black 70%, transparent); }
-.gym-polaroid .gym-x { color: color-mix(in srgb, black 50%, transparent); width: 36px; height: 36px; }
 
 @media (prefers-reduced-motion: reduce) { .gym-rise, .gym-body > * { animation: none; } .gym-pr::after { display: none; } }
 @media (min-width: 700px) { .gym-steppers:has(.gym-step:nth-child(2)) { grid-template-columns: 1fr 1fr; } }

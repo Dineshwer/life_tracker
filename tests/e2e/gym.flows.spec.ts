@@ -40,7 +40,7 @@ test.describe('gym: empty account', () => {
     await expect(page.getByText('Log a few sets and your bests will gather here.')).toBeVisible();
     await expect(page.locator('.gym-empty')).toHaveCount(3); // bests, no exercise, body weight chart
     await tab(page, 'Body');
-    await expect(page.getByText('No photos yet')).toBeVisible();
+    await expect(page.getByText('No photos yet')).toHaveCount(0); // progress photos were removed
     expect(await page.locator('.main').innerText()).not.toMatch(/NaN|undefined|Infinity/);
     expect(w.errors).toEqual([]);
   });

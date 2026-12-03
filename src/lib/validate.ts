@@ -86,7 +86,7 @@ const SCHEMAS: Record<string, Schema> = {
     queue: opt(arrOf((q) => isObj(q) && idOk(q.id) && str(q.name, 200) && num(q.sets, 0, 1000) && num(q.reps, 0, 100_000) && UNIT(q.unit)
       && opt(S())(q.demo) && opt(S(MAX_TEXT))(q.text) && opt(S(MAX_TEXT))(q.note) && opt(bool)(q.skipped) && opt(N(1, 1_000_000))(q.total) && opt(N(1, 1000))(q.minutes), 500)),
   },
-  body: { id: ID, date: D, weightKg: opt(N(1, 1000)), measurements: opt(recOf((x) => num(x, 0, 10_000))), photo: opt(S(MAX_PHOTO)) },
+  body: { id: ID, date: D, weightKg: opt(N(1, 1000)), measurements: opt(recOf((x) => num(x, 0, 10_000))), photo: opt(S(MAX_PHOTO)) }, // photo: legacy only (feature removed), still accepted on old entries
   journal: { id: ID, date: D, body: S(MAX_TEXT), kind: E('daily', 'weekly'), mood: opt(E(1, 2, 3, 4, 5)), energy: opt(E(1, 2, 3, 4, 5)) },
   rewards: { id: ID, title: S(300, 1), cost: N(0, 1e7), claimedAt: opt(TS) },
   xp: { id: ID, date: D, stat: STAT, amount: N(-MAX_XP, MAX_XP), reason: S(500), ref: opt(S(MAX_ID)) },
