@@ -3,7 +3,7 @@ import { persist, createJSONStorage, type StateStorage } from 'zustand/middlewar
 import type {
   Habit, HabitLog, Task, TimeBlock, Workout, BodyEntry, JournalEntry, Reward, XPEvent, Settings, WakeLog, Book, Conversation, Rejection, Video, Channel, Course, OneLog, OneId, KV, ISODate,
 } from './types';
-import { addDays, today, isWeekend, fromISO, weekDays } from './lib/dates';
+import { addDays, today, isWeekend, fromISO, weekDays, minutes, nowHHMM } from './lib/dates';
 import { MISSED_PENALTY, TASK_XP } from './lib/xp';
 import { REJECTION_XP } from './lib/rejections';
 import { seed } from './seed';
@@ -42,8 +42,13 @@ interface State {
 
   // domain actions (all XP bookkeeping lives here so screens stay dumb)
   logHabit: (habitId: string, date: ISODate, level: 'full' | 'min' | null, extra?: Partial<HabitLog>) => void;
-  toggleTask: (id: string) => void;
-  tapWake: () => void;
+  /** Returns the id of the next occurrence it created for a recurring task (so Undo can remove it). */
+  toggleTask: (id: string) => string | undefined;
+  /** Log today's wake-up. No time = now (once per day). With a time (HH:MM, never later than now) it sets or corrects today's entry. */
+  tapWake: (time?: string) => void;
+  clearWake: () => void;
+  /** Tick a habit because something elsewhere did it (a gym set, a journal entry). Only ever upgrades; returns true when it changed. */
+  autoHabit: (habitId: string, date: ISODate, level: 'full' | 'min') => boolean;
   addXP: (e: Omit<XPEvent, 'id'>) => void;
   settle: () => void; // applies missed-day penalties for days before today, once
   claimReward: (id: string) => void;
@@ -131,7 +136,7 @@ export const useStore = create<State>()(
       addXP: (e) => set((s) => (e.ref && s.xp.some((x) => x.ref === e.ref) ? s : { xp: [...s.xp, { ...e, id: xpId(e.ref) }] })),
 
       logHabit: (habitId, date, level, extra) => {
-        const { habits, habitLogs, xp } = get();
+        const { habits, habitLogs, xp, settledThrough } = get();
         const h = habits.find((x) => x.id === habitId); if (!h) return;
         const existing = habitLogs.find((l) => l.habitId === habitId && l.date === date);
         const ref = `habit:${habitId}:${date}`;
@@ -143,8 +148,31 @@ export const useStore = create<State>()(
           logs = [...logs, { id: existing?.id ?? `hl:${habitId}:${date}`.slice(0, 190), habitId, date, level, ...extra }];
           const amount = level === 'full' ? h.xp : Math.round(h.xp / 2);
           newXP = [...withoutOld, { id: xpId(ref), date, stat: h.stat, amount, reason: h.name + (level === 'min' ? ' (minimum)' : ''), ref }];
+        } else if (date <= settledThrough && isScheduled(h, date)) {
+          // clearing a day that was already settled: it is a missed day again
+          const mref = `miss:${habitId}:${date}`;
+          if (!newXP.some((e) => e.ref === mref)) newXP = [...newXP, { id: xpId(mref), date, stat: h.stat, amount: -MISSED_PENALTY, reason: `Missed: ${h.name}`, ref: mref }];
+        }
+        // weekly-N habits: a change inside a week that was already settled updates that week's shortfall
+        if (h.cadence.type === 'weekly') {
+          const days = weekDays(date); const sun = days[6];
+          if (sun <= settledThrough) {
+            const wref = `miss:${habitId}:wk:${sun}`; const per = h.cadence.perWeek;
+            const done = days.filter((x) => logs.some((l) => l.habitId === habitId && l.date === x)).length;
+            newXP = newXP.filter((e) => e.ref !== wref);
+            if (done < per) newXP = [...newXP, { id: xpId(wref), date: sun, stat: h.stat, amount: -MISSED_PENALTY * (per - done), reason: `Short this week: ${h.name}`, ref: wref }];
+          }
         }
         set({ habitLogs: logs, xp: newXP });
+      },
+
+      autoHabit: (habitId, date, level) => {
+        const s = get();
+        if (!s.habits.some((h) => h.id === habitId && !h.archived)) return false;
+        const cur = s.habitLogs.find((l) => l.habitId === habitId && l.date === date)?.level;
+        if (cur === 'full' || cur === level) return false;
+        s.logHabit(habitId, date, level);
+        return true;
       },
 
       toggleTask: (id) => {
@@ -153,28 +181,33 @@ export const useStore = create<State>()(
         const xp = s.xp.filter((e) => e.ref !== ref);
         if (done) xp.push({ id: xpId(ref), date: today(), stat: t.stat, amount: TASK_XP[t.effort], reason: t.title, ref });
         let tasks = s.tasks.map((x) => (x.id === id ? { ...x, done, doneAt: done ? new Date().toISOString() : undefined } : x));
+        let spawned: string | undefined;
         // recurring: spawn the next occurrence when completed
         if (done && t.recurrence) {
           const step = t.recurrence.every === 'day' ? t.recurrence.interval : t.recurrence.every === 'week' ? 7 * t.recurrence.interval : 30 * t.recurrence.interval;
           const nextDate = addDays(t.date && t.date > today() ? t.date : today(), step); // overdue: restart from today, never spawn an already-overdue copy
           // undo + redo must not spawn a second copy of the same next occurrence
-          if (!tasks.some((x) => x.id !== id && !x.done && x.title === t.title && x.date === nextDate && x.parentId === t.parentId && x.recurrence)) tasks = [...tasks, { ...t, id: uid(), done: false, doneAt: undefined, date: nextDate }];
+          if (!tasks.some((x) => x.id !== id && !x.done && x.title === t.title && x.date === nextDate && x.parentId === t.parentId && x.recurrence)) { spawned = uid(); tasks = [...tasks, { ...t, id: spawned, done: false, doneAt: undefined, date: nextDate }]; }
         }
         set({ tasks, xp });
+        return spawned;
       },
 
-      tapWake: () => {
-        const s = get(); const d = today();
-        if (s.wake.some((w) => w.date === d)) return;
-        const now = new Date(); const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      tapWake: (at) => {
+        const s = get(); const d = today(); const now = nowHHMM();
+        if (!at && s.wake.some((w) => w.date === d)) return; // a plain tap logs once
+        const time = at && /^\d{2}:\d{2}$/.test(at) && at < now ? at : now; // never later than now
         const target = isWeekend(d) && s.settings.weekendWake ? s.settings.weekendWake : s.settings.wakeTime;
-        const [th, tm] = target.split(':').map(Number);
-        const late = now.getHours() * 60 + now.getMinutes() - (th * 60 + tm);
-        const onTime = late <= 15;
+        const onTime = minutes(time) - minutes(target) <= 15;
         set({
-          wake: [...s.wake, { date: d, time }],
+          wake: [...s.wake.filter((w) => w.date !== d), { date: d, time }],
           xp: [...s.xp.filter((e) => e.ref !== `wake:${d}`), { id: xpId(`wake:${d}`), date: d, stat: 'discipline', amount: onTime ? 15 : 5, reason: onTime ? 'Up on time' : 'Up late', ref: `wake:${d}` }],
         });
+      },
+
+      clearWake: () => {
+        const s = get(); const d = today();
+        set({ wake: s.wake.filter((w) => w.date !== d), xp: s.xp.filter((e) => e.ref !== `wake:${d}`) });
       },
 
       settle: () => {

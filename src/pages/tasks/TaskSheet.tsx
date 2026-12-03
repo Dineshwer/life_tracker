@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Stat, Task, TaskContext } from '../../types';
 import { Button, Field, Sheet } from '../../components/ui';
+import { toast } from '../../components/Toast';
 import { useStore, uid } from '../../store';
 import { STATS, STAT_LABEL, TASK_XP } from '../../lib/xp';
 import { today } from '../../lib/dates';
@@ -60,9 +61,13 @@ function Form({ task, onClose, defaults }: { task: Task | null; onClose: () => v
 
   const del = () => {
     if (!task) return;
+    const gone = [task, ...existingSubs];
     existingSubs.forEach((s) => remove('tasks', s.id));
     remove('tasks', task.id);
     onClose();
+    toast(`Deleted: ${task.title}${existingSubs.length ? ` and ${existingSubs.length} subtask${existingSubs.length === 1 ? '' : 's'}` : ''}`, {
+      undo: () => { const up = useStore.getState().upsert; gone.forEach((t) => up('tasks', t)); }, ms: 7000,
+    });
   };
 
   return (

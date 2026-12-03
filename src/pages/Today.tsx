@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
-import { Bar, Ring, SectionHeader } from '../components/ui';
-import { fmtTime, isWeekend, minutes, today as todayISO } from '../lib/dates';
+import { Bar, Button, Ring, SectionHeader, Sheet } from '../components/ui';
+import { fmtTime, isWeekend, minutes, nowHHMM, today as todayISO } from '../lib/dates';
+import { logHabitUndoable, toggleTaskUndoable } from '../lib/feedback';
+import { toast } from '../components/Toast';
 import { BALANCE_BONUS, STATS, STAT_LABEL, balancedDays, levelFromXP, sumByStat } from '../lib/xp';
 import HeroEmblem from '../components/emblems';
 import StatsSheet from '../components/StatsSheet';
@@ -16,13 +18,39 @@ import { SKILLS, SKILL_HABIT, skillKey, skillState, type SkillId } from '../lib/
 import './today/today.css';
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+/** 27 -> "27 min", 447 -> "7h 27m" */
+const fmtLate = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
+/** Opening the app more than this long after the target asks when you really got up. */
+const ASK_AFTER_MIN = 60;
+
+/** "When did you get up?": used when the app is opened late, and to correct a logged time. */
+function WakeSheet({ open, onClose, initial, logged, onSave, onRemove }: { open: boolean; onClose: () => void; initial: string; logged: boolean; onSave: (t: string) => void; onRemove: () => void }) {
+  const [t, setT] = useState(initial);
+  useEffect(() => { if (open) setT(initial); }, [open, initial]);
+  const now = nowHHMM();
+  const bad = !/^\d{2}:\d{2}$/.test(t) || t > now;
+  return (
+    <Sheet open={open} onClose={onClose} title="When did you get up?">
+      <form className="wake-sheet" onSubmit={(e) => { e.preventDefault(); if (!bad) onSave(t); }}>
+        <p className="hl-sub">{logged ? 'Correct the time if it is wrong. XP follows the new time.' : 'You opened the app a while after your target. Log the time you actually got up.'}</p>
+        <input type="time" className="wake-time" value={t} max={now} onChange={(e) => setT(e.target.value)} aria-label="Wake-up time" />
+        {t > now && <p className="hl-sub wake-late">That is later than now.</p>}
+        <div className="wake-sheet-actions">
+          <Button type="submit" disabled={bad}>Log {/^\d{2}:\d{2}$/.test(t) ? fmtTime(t) : ''}</Button>
+          {logged && <Button type="button" variant="ghost" onClick={onRemove}>Remove today's wake-up</Button>}
+        </div>
+      </form>
+    </Sheet>
+  );
+}
 
 export default function Today() {
   const s = useStore();
-  const { habits, habitLogs: logs, tasks, blocks, xp, wake, settings, logHabit, toggleTask, tapWake, settle } = s;
+  const { habits, habitLogs: logs, tasks, blocks, xp, wake, settings, tapWake, settle } = s;
   const d = todayISO();
   const [nowMin, setNow] = useState(nowMinutes);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [wakeOpen, setWakeOpen] = useState(false);
   const rejTotal = useStore((st) => st.rejections.length);
   const rejToday = useStore((st) => st.rejections.filter((r) => r.date === d).length);
   useEffect(() => { const t = window.setInterval(() => setNow(nowMinutes()), 60000); return () => window.clearInterval(t); }, []);
@@ -36,6 +64,18 @@ export default function Today() {
   const wakeLog = wake.find((w) => w.date === d);
   const late = wakeLog ? minutes(wakeLog.time) - minutes(target) : 0;
   const onTime = late <= 15;
+  const wakeXP = (t: string) => (minutes(t) - minutes(target) <= 15 ? 15 : 5);
+  const saveWake = (t: string) => {
+    const prev = wakeLog?.time;
+    tapWake(t); setWakeOpen(false);
+    toast(`Up at ${fmtTime(useStore.getState().wake.find((w) => w.date === d)?.time ?? t)} · +${wakeXP(t)} XP`, { undo: () => (prev ? useStore.getState().tapWake(prev) : useStore.getState().clearWake()) });
+  };
+  const onUp = () => {
+    if (nowMin - minutes(target) > ASK_AFTER_MIN) { setWakeOpen(true); return; }
+    tapWake();
+    toast(`Up at ${fmtTime(nowHHMM())} · +${wakeXP(nowHHMM())} XP`, { undo: () => useStore.getState().clearWake() });
+  };
+  const scrollToHabits = () => document.getElementById('habits-due')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 
   const due = useMemo(() => dueToday(habits, logs, d), [habits, logs, d]);
   const todays = useMemo(() => tasks.filter((t) => !t.parentId && (t.date === d || t.horizon === 'today')), [tasks, d]);
@@ -53,8 +93,8 @@ export default function Today() {
   const pickSkill = (id: SkillId) => (id === sk.expected ? removeKV(skillKey(d)) : setKV(skillKey(d), id));
 
   const quick = [
-    ...due.filter((x) => x.level === 'none').map((x) => ({ key: x.h.id, title: x.h.name, cost: x.h.xp, color: statVar(x.h.stat), run: () => logHabit(x.h.id, d, 'min'), hint: x.h.minimum })),
-    ...todays.filter((t) => !t.done && t.effort === 1).map((t) => ({ key: t.id, title: t.title, cost: 10, color: statVar(t.stat), run: () => toggleTask(t.id), hint: undefined as string | undefined })),
+    ...due.filter((x) => x.level === 'none').map((x) => ({ key: x.h.id, title: x.h.name, cost: x.h.xp, color: statVar(x.h.stat), run: () => logHabitUndoable(x.h.id, d, 'min'), hint: x.h.minimum })),
+    ...todays.filter((t) => !t.done && t.effort === 1).map((t) => ({ key: t.id, title: t.title, cost: 10, color: statVar(t.stat), run: () => toggleTaskUndoable(t.id), hint: undefined as string | undefined })),
   ].sort((a, b) => a.cost - b.cost).slice(0, 3);
 
   const habitsDone = due.filter((x) => x.level !== 'none').length;
@@ -86,25 +126,27 @@ export default function Today() {
           <div className="wake">
             {wakeLog ? (
               <div className="wake-done">
-                <span className="display">{fmtTime(wakeLog.time)}</span>
-                <span className={`label ${onTime ? 'wake-ok' : 'wake-late'}`}>{onTime ? 'Up on time' : `Up ${late} min late`}</span>
+                <button type="button" className="wake-fix" onClick={() => setWakeOpen(true)} aria-label={`Woke at ${fmtTime(wakeLog.time)}. Change the time`}><span className="display">{fmtTime(wakeLog.time)}</span></button>
+                <span className={`label ${onTime ? 'wake-ok' : 'wake-late'}`}>{onTime ? 'Up on time' : `Up ${fmtLate(late)} late`}</span>
               </div>
             ) : (
-              <button className="btn btn-solid wake-btn" onClick={tapWake}><span className="display">I'm up</span><span className="wake-tap">Tap to log</span></button>
+              <button className="btn btn-solid wake-btn" onClick={onUp}><span className="display">I'm up</span><span className="wake-tap">+{wakeXP(nowHHMM())} XP</span></button>
             )}
-            <div className="wake-note">Target {fmtTime(target)}{wakeLog ? '' : ' · logged with the time you tap'}</div>
+            <div className="wake-note">Target {fmtTime(target)}{wakeLog ? ' · tap the time to correct it' : ' · logged with the time you tap'}</div>
           </div>
         </div>
         <HeroEmblem onOpen={() => setStatsOpen(true)} />
         <div className="hero-foot">
-          <div className="prog" role="img" aria-label={`${habitsDone} of ${due.length} habits touched`}>
+          <button type="button" className="hero-hab" onClick={scrollToHabits} aria-label={`${habitsDone} of ${due.length} habits done. Show the habits list`}>
+          <div className="prog" aria-hidden="true">
             <svg viewBox="0 0 80 80" width="76" height="76">
               <circle cx="40" cy="40" r={R} className="prog-track" />
               <circle cx="40" cy="40" r={R} className="prog-fill" strokeDasharray={C} strokeDashoffset={C * (1 - dayPct)} transform="rotate(-90 40 40)" />
             </svg>
             <span className="display prog-n">{habitsDone}<small>/{due.length}</small></span>
           </div>
-          <div><div className="label">Habits touched</div><div className="cap-sub">{due.length ? `${Math.round(dayPct * 100)}% of today's due` : 'Nothing due today'}</div></div>
+          <div><div className="label">Habits done</div><div className="cap-sub">{due.length ? `${Math.round(dayPct * 100)}% of today's due · see list` : 'Nothing due today'}</div></div>
+          </button>
           <div className="hero-sep" />
           <div><div className="label">Free time left</div><div className="cap-val display">{fmtHours(free)}</div><div className="cap-sub">after job and agency</div></div>
         </div>
@@ -112,18 +154,13 @@ export default function Today() {
 
       <div className="t-grid">
         <div>
-          <SectionHeader label="Day line" />
-          <DayLine nowMin={nowMin} rise={() => rise()} />
-
-          <OnePanel style={rise()} />
-
-          <SectionHeader label="Habits due" right={due.length ? `${habitsDone} of ${due.length}` : undefined} />
+          <div id="habits-due" className="t-anchor" /><SectionHeader label="Habits due" right={due.length ? `${habitsDone} of ${due.length}` : undefined} />
           {due.length === 0 ? <p className="t-empty">Nothing is due. Rest is part of the plan.</p> : (
             <ul className="hl card rise" style={rise()}>
               {due.map(({ h, level, week }) => (
                 <li key={h.id} className={level === 'full' ? 'is-done' : ''} style={{ ['--c' as string]: statVar(h.stat) }}>
                   <RingTap state={level} label={`Log ${h.name}`} color={statVar(h.stat)}
-                    onFull={() => logHabit(h.id, d, 'full')} onMin={() => logHabit(h.id, d, 'min')} onClear={() => logHabit(h.id, d, null)} />
+                    onFull={() => logHabitUndoable(h.id, d, 'full')} onMin={() => logHabitUndoable(h.id, d, 'min')} onClear={() => logHabitUndoable(h.id, d, null)} />
                   <div className="hl-main">
                     <div className={`hl-name${level === 'full' ? ' done' : ''}`}><i className="sdot" />{h.id === SKILL_HABIT ? `${h.name}: ${SKILLS[sk.today].title}` : h.name}</div>
                     <div className="hl-sub">
@@ -131,12 +168,17 @@ export default function Today() {
                       {level !== 'min' && h.cadence.type === 'weekly' && week !== undefined && h.minimum ? ` · min: ${h.minimum}` : ''}
                     </div>
                   </div>
-                  {level === 'none' && <button className="minbtn" onClick={() => logHabit(h.id, d, 'min')}>min</button>}
+                  {level === 'none' && <button className="minbtn" onClick={() => logHabitUndoable(h.id, d, 'min')}>min</button>}
                   <span className="t-chip mono">+{h.xp}</span>
                 </li>
               ))}
             </ul>
           )}
+
+          <SectionHeader label="Day line" />
+          <DayLine nowMin={nowMin} rise={() => rise()} />
+
+          <OnePanel style={rise()} />
 
           <SectionHeader label="Quick wins" right="low energy" />
           {quick.length === 0 ? <p className="t-empty">Nothing small is left. You have done the easy part.</p> : (
@@ -158,7 +200,7 @@ export default function Today() {
                 const subs = tasks.filter((x) => x.parentId === t.id);
                 return (
                   <li key={t.id} className={t.done ? 'is-done' : ''} style={{ ['--c' as string]: statVar(t.stat) }}>
-                    <Ring state={t.done ? 'full' : 'none'} color={statVar(t.stat)} label={`Toggle ${t.title}`} onClick={() => toggleTask(t.id)} />
+                    <Ring state={t.done ? 'full' : 'none'} color={statVar(t.stat)} label={`Toggle ${t.title}`} onClick={() => toggleTaskUndoable(t.id)} />
                     <div className="hl-main">
                       <div className={`hl-name${t.done ? ' done' : ''}`}><i className="sdot" />{t.title}</div>
                       <div className="hl-sub">{t.context}{subs.length ? ` · ${subs.filter((x) => x.done).length} of ${subs.length} subtasks` : ''}</div>
@@ -199,6 +241,8 @@ export default function Today() {
         </aside>
       </div>
       <StatsSheet open={statsOpen} onClose={() => setStatsOpen(false)} />
+      <WakeSheet open={wakeOpen} onClose={() => setWakeOpen(false)} initial={wakeLog?.time ?? nowHHMM()} logged={!!wakeLog} onSave={saveWake}
+        onRemove={() => { const prev = wakeLog?.time; useStore.getState().clearWake(); setWakeOpen(false); if (prev) toast('Wake-up removed', { undo: () => useStore.getState().tapWake(prev) }); }} />
     </div>
   );
 }

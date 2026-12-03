@@ -89,3 +89,12 @@
 .tk-form-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .tk-form-actions .btn-solid { padding: 11px 28px; }
 .tk-danger-text { color: var(--danger); }
+
+/* composer: a real Add button (phones have no obvious Enter); the Enter hint only where there is a keyboard and a mouse */
+.tk-composer .tk-kbd { min-height: 40px; min-width: 64px; justify-content: center; padding: 0 14px; border-radius: calc(var(--r-control) * .9); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: .88rem; }
+.tk-composer .tk-kbd:not(:disabled) { background: var(--btn-bg, var(--accent)); color: var(--btn-ink, var(--accent-ink)); }
+.tk-composer .tk-kbd:not(:disabled) kbd { border-color: currentColor; background: transparent; }
+.tk-composer .tk-kbd:disabled { border: 1px solid var(--line-strong); }
+.tk-composer .tk-kbd kbd { display: none; }
+@media (hover: hover) and (pointer: fine) { .tk-composer .tk-kbd kbd { display: inline-block; } }
+.tk-composer .tk-kbd span.tk-add-label { display: inline; }

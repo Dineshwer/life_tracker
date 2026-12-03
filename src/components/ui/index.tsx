@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { IconCheck } from '../icons';
 import './ui.css';
 
@@ -44,13 +44,32 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   );
 }
 
+let sheetSeq = 0;
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
+  // The phone's back button closes the sheet instead of leaving the page: an open sheet owns one history entry (same URL).
+  // Closing it any other way removes that entry again. A sheet whose entry is still current stays open when an inner sheet is closed by Back.
+  useEffect(() => {
+    if (!open) return;
+    const id = ++sheetSeq;
+    let pushed = false;
+    const t = window.setTimeout(() => { window.history.pushState({ ...(window.history.state ?? {}), ledgerSheet: id }, ''); pushed = true; }, 0);
+    const onPop = () => { if ((window.history.state as { ledgerSheet?: number } | null)?.ledgerSheet !== id) closeRef.current(); };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('popstate', onPop);
+      if (pushed && (window.history.state as { ledgerSheet?: number } | null)?.ledgerSheet === id) window.history.back();
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="sheet-scrim" onClick={onClose}>

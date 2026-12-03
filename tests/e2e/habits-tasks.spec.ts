@@ -520,3 +520,58 @@ test.describe('tasks flows', () => {
     expect(after).toBe(before);
   });
 });
+
+// ------------------------------------------------------------------ quality-of-life: fix a past day, task undo, Add button
+test.describe('qol', () => {
+  test('fix a past day: logging a settled missed day removes its penalty, clearing it brings it back', async ({ page }) => {
+    const y = d(-1);
+    await seedState(page, { habits: [mkHabit('a', 'Floss', { type: 'daily' })], habitLogs: [], settledThrough: y,
+      xp: [{ id: 'm', date: y, stat: 'mind', amount: -8, reason: 'Missed: Floss', ref: `miss:a:${y}` }] });
+    await open(page, '/habits');
+    await page.getByRole('button', { name: /Floss: last 7 days/ }).click();
+    const dlg = page.getByRole('dialog', { name: 'Floss' });
+    const row = dlg.locator('.hb-fix-row', { hasText: 'Yesterday' });
+    await expect(row).toContainText('missed');
+    await row.getByRole('button', { name: 'Full' }).click();
+    await expect(row.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true');
+    let xp = (await stored(page)).xp as { ref: string; amount: number }[];
+    expect(xp.map((e) => e.ref)).not.toContain(`miss:a:${y}`);
+    expect(xp.find((e) => e.ref === `habit:a:${y}`)?.amount).toBe(15);
+    await row.getByRole('button', { name: 'Not done' }).click();
+    xp = (await stored(page)).xp;
+    expect(xp.find((e) => e.ref === `miss:a:${y}`)?.amount).toBe(-8);
+    expect(xp.map((e) => e.ref)).not.toContain(`habit:a:${y}`);
+  });
+
+  test('deleting a task offers Undo, which brings it back with its subtasks', async ({ page }) => {
+    await seedState(page, { tasks: [mkTask('p', 'Plan trip'), mkTask('s1', 'Book train', { parentId: 'p' })] });
+    await open(page, '/tasks');
+    await page.locator('.tk-hit', { hasText: 'Plan trip' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.locator('.toast')).toContainText('Deleted: Plan trip and 1 subtask');
+    expect(((await stored(page)).tasks as unknown[])).toHaveLength(0);
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('Plan trip')).toBeVisible();
+    expect(((await stored(page)).tasks as { id: string }[]).map((t) => t.id).sort()).toEqual(['p', 's1']);
+  });
+
+  test('completing a task shows a toast; Undo reopens it and takes the XP back', async ({ page }) => {
+    await seedState(page, { tasks: [mkTask('t', 'Call bank')] });
+    await open(page, '/tasks');
+    await page.getByRole('button', { name: 'Complete Call bank' }).click();
+    await expect(page.locator('.toast')).toContainText('Done: Call bank +20 XP');
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    const s = await stored(page);
+    expect(s.tasks[0].done).toBe(false);
+    expect((s.xp as { ref: string }[]).some((e) => e.ref === 'task:t')).toBe(false);
+  });
+
+  test('the capture box has a real Add button', async ({ page }) => {
+    await seedState(page, { tasks: [] });
+    await open(page, '/tasks');
+    await page.getByLabel('Capture a task').fill('Buy milk');
+    await page.getByRole('button', { name: 'Add task' }).click();
+    await expect(page.getByText('Buy milk')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add task' })).toContainText('Add');
+  });
+});

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JournalEntry } from '../types';
 import { Page, SectionHeader } from '../components/ui';
 import { useStore, uid } from '../store';
+import { toast } from '../components/Toast';
 import { fmtLong, fromISO, today, weekStart } from '../lib/dates';
 import { Conversations, Dots, Sparkline } from './journal/Parts';
 import './journal/journal.css';
@@ -37,6 +38,8 @@ const parseWeekly = (body: string) => {
 };
 const buildWeekly = (v: Record<string, string>) => WEEKLY.map((w) => `## ${w.key}\n${(v[w.key] ?? '').trim()}`).join('\n\n');
 
+const JOURNAL_FULL_WORDS = 150;
+
 /** Debounced autosave of one entry; keeps a stable id across keystrokes. */
 function useEntry(kind: JournalEntry['kind'], date: string) {
   const entries = useStore((s) => s.journal);
@@ -56,8 +59,15 @@ function useEntry(kind: JournalEntry['kind'], date: string) {
     // an entry for this day may have arrived from the cloud after mount: edit it instead of creating a duplicate
     const cur = journal.find((e) => e.id === idRef.current) ?? journal.find((e) => e.kind === kind && e.date === date);
     if (cur) idRef.current = cur.id;
-    upsert('journal', { body: '', ...cur, ...latest.current, id: idRef.current, date, kind } as JournalEntry);
+    const next = { body: '', ...cur, ...latest.current, id: idRef.current, date, kind } as JournalEntry;
+    upsert('journal', next);
     setSaved(true);
+    // writing counts for the Journal habit: a sentence is the minimum, half a page (about 150 words) is full. It only ever ticks up.
+    if (kind === 'daily') {
+      const words = next.body.trim() ? next.body.trim().split(/\s+/).length : 0;
+      const level = words >= JOURNAL_FULL_WORDS ? 'full' : words >= 3 ? 'min' : null;
+      if (level && useStore.getState().autoHabit('journal', date, level)) toast(`Journal habit ticked: ${level === 'full' ? 'full' : 'minimum'}${level === 'min' ? ` · ${JOURNAL_FULL_WORDS} words for full` : ''}`);
+    }
   };
   const save = (patch: Partial<JournalEntry>, immediate = false) => {
     latest.current = { ...latest.current, ...patch };

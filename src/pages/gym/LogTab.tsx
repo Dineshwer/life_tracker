@@ -6,6 +6,7 @@ import { synced } from '../../lib/synced';
 import type { QueueItem, Workout, WorkoutSet } from '../../types';
 import { SectionHeader } from '../../components/ui';
 import { IconClose } from '../../components/icons';
+import { toast } from '../../components/Toast';
 import { ONE_BY_ID } from '../../lib/oneExercise';
 import { useOne } from '../one/useOne';
 import CardioCard from './CardioCard';
@@ -228,10 +229,24 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
     upsert('workouts', { ...w, queue: w.queue ?? queue, sets: [...w.sets, set] });
     awardPRs(set);
     onRecord(); // the first logged set counts today as a session in the rotation
+    // training counts for the Gym habit: the first set ticks the minimum (Finish workout makes it full)
+    if (useStore.getState().autoHabit('gym', date, 'min')) toast('Gym habit ticked: minimum. Finish the workout for full.', { undo: () => useStore.getState().logHabit('gym', date, null) });
     if (q.total ? repsOf(w, q) + reps >= q.total : countOf(q) + 1 >= q.sets) setOpenId(undefined);
   };
-  const editSet = (id: string, reps: number, weight: number) => saveWorkout({ sets: latest().sets.map((s) => (s.id === id ? { ...s, reps, weight: s.unit === 'kg' ? weight : 0 } : s)) });
-  const delSet = (id: string) => saveWorkout({ sets: latest().sets.filter((s) => s.id !== id) });
+  /** After a set is edited or deleted: record XP for this day follows the sets that are still records (taken back, or given for a new record). */
+  const reconcilePRs = () => {
+    const st = useStore.getState();
+    const prsNow = computePRs(st.workouts);
+    const want = new Map<string, string>(); // ref -> exercise
+    for (const w of st.workouts) if (w.date === date) for (const set of w.sets) for (const t of prsNow.get(set.id) ?? []) want.set(`pr:${set.exercise}:${date}:${t}`, set.exercise);
+    const isTodayPR = (ref?: string) => !!ref && ref.startsWith('pr:') && /:(weight|reps|hold)$/.test(ref) && ref.slice(0, ref.lastIndexOf(':')).endsWith(`:${date}`);
+    const lost = st.xp.filter((e) => isTodayPR(e.ref) && !want.has(e.ref!));
+    if (lost.length) useStore.setState({ xp: st.xp.filter((e) => !lost.includes(e)) });
+    for (const [ref, ex] of want) if (!useStore.getState().xp.some((e) => e.ref === ref)) addXP({ date, stat: 'body', amount: 15, reason: `PR: ${ex}`, ref });
+    if (lost.length) toast(`Record XP taken back: −${lost.reduce((a, e) => a + e.amount, 0)} XP`);
+  };
+  const editSet = (id: string, reps: number, weight: number) => { saveWorkout({ sets: latest().sets.map((s) => (s.id === id ? { ...s, reps, weight: s.unit === 'kg' ? weight : 0 } : s)) }); reconcilePRs(); };
+  const delSet = (id: string) => { saveWorkout({ sets: latest().sets.filter((s) => s.id !== id) }); reconcilePRs(); };
 
   const addItem = (name: string, sets: number, reps: number, unit: Unit, demo?: string) => {
     const it: QueueItem = { id: uid(), name: name.trim(), sets, reps, unit, demo: demo ?? findDemoKey(manifest, name) ?? undefined };

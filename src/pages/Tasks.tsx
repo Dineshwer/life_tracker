@@ -6,6 +6,7 @@ import { useStore, uid } from '../store';
 import { addDays, fromISO, today } from '../lib/dates';
 import { TASK_XP } from '../lib/xp';
 import TaskSheet, { CONTEXTS } from './tasks/TaskSheet';
+import { toggleTaskUndoable } from '../lib/feedback';
 import './tasks/tasks.css';
 
 type View = 'today' | 'upcoming' | 'goals' | 'done';
@@ -60,7 +61,6 @@ const Empty = ({ kind, children }: { kind: Parameters<typeof Sketch>[0]['kind'];
 );
 
 function Row({ task, subs, onEdit, onComplete, i }: { task: Task; subs: Task[]; onEdit: (t: Task) => void; onComplete: (id: string) => void; i: number }) {
-  const toggle = useStore((s) => s.toggleTask);
   const [xp, setXp] = useState(false);
   const timer = useRef<number>();
   const overdue = !task.done && !!task.date && task.date < today();
@@ -70,7 +70,7 @@ function Row({ task, subs, onEdit, onComplete, i }: { task: Task; subs: Task[]; 
       setXp(true); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setXp(false), 1500);
       onComplete(task.id);
     }
-    toggle(task.id);
+    toggleTaskUndoable(task.id);
   };
   return (
     <div className={`tk-row tk-fx${task.done ? ' done' : ''}`} style={{ ['--i' as string]: i }}>
@@ -90,7 +90,7 @@ function Row({ task, subs, onEdit, onComplete, i }: { task: Task; subs: Task[]; 
           <div className="tk-sub">
             {subs.map((s) => (
               <div className={`tk-subrow${s.done ? ' done' : ''}`} key={s.id}>
-                <Ring state={s.done ? 'full' : 'none'} label={`Complete ${s.title}`} onClick={() => toggle(s.id)} color={CTX_COLOR[task.context]} />
+                <Ring state={s.done ? 'full' : 'none'} label={`Complete ${s.title}`} onClick={() => toggleTaskUndoable(s.id)} color={CTX_COLOR[task.context]} />
                 <span className="tk-text">{s.title}</span>
               </div>
             ))}
@@ -160,7 +160,7 @@ export default function Tasks() {
         <span className="tk-composer-plus"><IconPlus size={18} /></span>
         <input value={draft} placeholder={view === 'goals' ? 'Name a goal worth chasing' : 'What needs doing?'} aria-label="Capture a task"
           onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') capture(); }} />
-        <button className="tk-kbd" onClick={capture} disabled={!draft.trim()} aria-label="Add task"><kbd>Enter</kbd><span>to add</span></button>
+        <button className="tk-kbd" onClick={capture} disabled={!draft.trim()} aria-label={view === 'upcoming' ? 'Add task for tomorrow' : 'Add task'}><span className="tk-add-label">Add</span><kbd>Enter</kbd></button>
       </div>
 
       <div className="tk-seg tk-fx" style={{ ['--i' as string]: 1, ['--n' as string]: VIEWS.length, ['--k' as string]: VIEWS.findIndex((v) => v.id === view) }} role="tablist">

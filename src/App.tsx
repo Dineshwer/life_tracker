@@ -31,6 +31,7 @@ const warm = (to: string) => { if (to === '/character') import('./components/ava
 const SyncUiLab = lazy(() => import('./pages/SyncUiLab')); // QA page: the Data & sync UI with fake data
 const AvatarLab = lazy(() => import('./pages/AvatarLab')); // QA page: keeps three.js out of the main bundle
 import SyncBanner from './components/SyncBanner';
+import { Toaster } from './components/Toast';
 import './styles/shell.css';
 
 const NAV = [
@@ -152,6 +153,7 @@ export default function App() {
           <button className="more-link" onClick={() => setTheme(storedTheme === 'dark' ? 'light' : 'dark')}>{storedTheme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}<span>{storedTheme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
         </nav>
       </Sheet>
+      <Toaster />
     </div>
   );
 }

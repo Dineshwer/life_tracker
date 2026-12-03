@@ -74,3 +74,18 @@
 
 /* the name button clips its overflow (ellipsis), which also clips the invisible ::before hit area from touch.css, so pad it for real */
 .hb-row .name, .hb-arow .name { padding-block: 10px; margin-block: -10px; }
+
+/* the 7-day strip is one button that opens "fix a day" */
+button.hb-week { align-items: center; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 17px 8px; margin: -17px -8px; min-height: 44px; border-radius: var(--r-control); }
+button.hb-week:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+button.hb-week:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.hb-fix { display: grid; gap: 4px; }
+.hb-fix-note { color: var(--muted); font-size: .88rem; margin: 0 0 10px; }
+.hb-fix-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.hb-fix-day { display: grid; gap: 2px; font-weight: 600; }
+.hb-fix-miss { color: color-mix(in srgb, var(--danger) 75%, var(--text)); font-weight: 500; font-size: .78rem; }
+.hb-fix-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; }
+.hb-fix-seg button { min-height: 40px; min-width: 64px; padding: 0 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .86rem; cursor: pointer; }
+.hb-fix-seg button + button { border-left: 1px solid var(--line-strong); }
+.hb-fix-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.hb-fix-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import type { Habit, Stat } from '../types';
-import { Button, Page, SectionHeader } from '../components/ui';
+import { Button, Page, SectionHeader, Sheet } from '../components/ui';
 import { IconFlame, IconPlus } from '../components/icons';
 import { STATS, STAT_LABEL } from '../lib/xp';
-import { addDays, today } from '../lib/dates';
+import { addDays, fromISO, today } from '../lib/dates';
+import { logHabitUndoable } from '../lib/feedback';
+import { MISSED_PENALTY } from '../lib/xp';
 import Heatmap from './habits/Heatmap';
 import HabitSheet from './habits/HabitSheet';
 import { cadenceText, isSched, logSet, streak, weekly } from './habits/stats';
@@ -19,6 +21,40 @@ const loadView = (): Metric[] => {
   return ALL;
 };
 
+/** Set any of the last 7 days to none / minimum / full. Logging a missed day takes its penalty back; clearing a settled day puts it back. */
+function FixDays({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
+  const logs = useStore((s) => s.habitLogs);
+  const t0 = today();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(t0, -i));
+  return (
+    <Sheet open={!!habit} onClose={onClose} title={habit ? habit.name : ''}>
+      {habit && (
+        <div className="hb-fix">
+          <p className="hb-fix-note">Forgot to tick a day? Set it here. A missed day costs {MISSED_PENALTY} XP; logging it takes that back.</p>
+          {days.map((d) => {
+            const cur = logs.find((l) => l.habitId === habit.id && l.date === d)?.level ?? 'none';
+            const missed = cur === 'none' && d < t0 && isSched(habit, d);
+            return (
+              <div className="hb-fix-row" key={d}>
+                <div className="hb-fix-day">
+                  <span>{d === t0 ? 'Today' : d === addDays(t0, -1) ? 'Yesterday' : fromISO(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                  {missed && <small className="hb-fix-miss">missed</small>}
+                </div>
+                <div className="hb-fix-seg" role="group" aria-label={`${habit.name}, ${d}`}>
+                  {(['none', 'min', 'full'] as const).map((lv) => (
+                    <button key={lv} type="button" aria-pressed={cur === lv} className={cur === lv ? 'on' : ''}
+                      onClick={() => logHabitUndoable(habit.id, d, lv === 'none' ? null : lv)}>{lv === 'none' ? 'Not done' : lv === 'min' ? 'Min' : 'Full'}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 export default function Habits() {
   const habits = useStore((s) => s.habits);
   const logs = useStore((s) => s.habitLogs);
@@ -26,6 +62,7 @@ export default function Habits() {
   const [view, setView] = useState<Metric[]>(loadView);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [open, setOpen] = useState(false);
+  const [fixing, setFixing] = useState<Habit | null>(null);
 
   const toggle = (m: Metric) => {
     const next = view.includes(m) ? view.filter((x) => x !== m) : ALL.filter((x) => x === m || view.includes(x));
@@ -111,13 +148,13 @@ export default function Habits() {
                     <span className="display v">{st.n}</span><i>{st.unit}</i>
                   </div>
                 )}
-                <div className="hb-week" aria-label="Last 7 days">
+                <button type="button" className="hb-week" onClick={() => setFixing(h)} aria-label={`${h.name}: last 7 days. Tap to fix a day`} title="Tap to fix a day">
                   {week.map((d) => {
                     const l = m.get(d);
                     const st2 = l ? (l.level === 'full' ? 'full' : 'min') : isSched(h, d) ? 'miss' : 'off';
-                    return <span key={d} className={`hb-d hb-d-${st2}${d === t0 ? ' hb-now' : ''}`} title={d} />;
+                    return <span key={d} className={`hb-d hb-d-${st2}${d === t0 ? ' hb-now' : ''}`} />;
                   })}
-                </div>
+                </button>
                 {show('percentage') && <div className="hb-pct"><span className="display v">{Math.round(wk * 100)}</span><i>%</i></div>}
                 {show('heatmap') && (
                   <Heatmap color={color} label={`${h.name} 12-week history`} level={(d) => {
@@ -143,6 +180,7 @@ export default function Habits() {
         </section>
       )}
 
+      <FixDays habit={fixing} onClose={() => setFixing(null)} />
       <HabitSheet habit={editing} open={open} onClose={() => setOpen(false)} onSave={(h) => upsert('habits', h)} />
     </Page>
   );

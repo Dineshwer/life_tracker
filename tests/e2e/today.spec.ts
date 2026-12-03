@@ -173,11 +173,15 @@ test('habit long-press logs the minimum, and does not also toggle full (desktop 
 test('habits-touched ring and counters follow the logs', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00'); // Tuesday: 9 daily habits due, gym (weekly) also due
   const total = await page.locator('.hl').first().locator('li').count();
-  await expect(page.locator('.prog')).toHaveAttribute('aria-label', new RegExp(`^0 of ${total} habits touched`));
+  await expect(page.locator('.hero-hab')).toHaveAttribute('aria-label', new RegExp(`^0 of ${total} habits done`));
   await page.locator('.hl li', { hasText: 'Journal' }).getByRole('button', { name: /Log Journal/ }).click();
   await page.locator('.hl li', { hasText: /^Reading/ }).getByRole('button', { name: 'min', exact: true }).click();
-  await expect(page.locator('.prog')).toHaveAttribute('aria-label', new RegExp(`^2 of ${total} habits touched`));
+  await expect(page.locator('.hero-hab')).toHaveAttribute('aria-label', new RegExp(`^2 of ${total} habits done`));
   await expect(page.locator('.prog-n')).toContainText(`2/${total}`);
+  // tapping the ring scrolls the Habits due list into view
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.locator('.hero-hab').click({ force: true });
+  await expect(page.locator('#habits-due')).toBeInViewport();
 });
 
 test('weekly habit leaves the list once the weekly target is met', async ({ page }) => {
@@ -404,4 +408,63 @@ test('state survives reload and today never leaks into another date', async ({ p
   await page.clock.setFixedTime(new Date('2026-03-11T10:00:00')); await page.reload();
   await expect(page.locator('.hl li', { hasText: 'Stretching' })).not.toHaveClass(/is-done/);
   void ymd;
+});
+
+/* ---------- quality-of-life: wake sheet, toast + undo, back button ---------- */
+test('wake: opening the app late asks when you got up; late shows hours; the logged time can be corrected', async ({ page }) => {
+  await open(page, '2026-03-10T09:30:00'); // target 07:00, 2.5 h later
+  await page.getByRole('button', { name: /I'm up/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'When did you get up?' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByLabel('Wake-up time').fill('07:05');
+  await dlg.getByRole('button', { name: /^Log/ }).click();
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('.wake-ok')).toHaveText(/Up on time/);
+  expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(15);
+  await expect(page.locator('.toast')).toContainText('Up at 7:05 am');
+  // correct it to 08:27: late by 1h 27m, +5
+  await page.locator('.wake-fix').click();
+  await dlg.getByLabel('Wake-up time').fill('08:27');
+  await dlg.getByRole('button', { name: /^Log/ }).click();
+  await expect(page.locator('.wake-late')).toHaveText('Up 1h 27m late');
+  const s = (await readState(page)).state;
+  expect(s.wake).toEqual([{ date: '2026-03-10', time: '08:27' }]);
+  expect(xpSum(s, '2026-03-10')).toBe(5);
+  // Undo puts the earlier time back
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.wake-ok')).toBeVisible();
+  expect((await readState(page)).state.wake[0].time).toBe('07:05');
+});
+
+test('toast: logging a habit confirms it and Undo removes the log and its XP', async ({ page }) => {
+  await open(page, '2026-03-10T10:00:00');
+  await page.locator('.hl li', { hasText: 'Meditation' }).first().getByRole('button', { name: /Log Meditation/ }).click();
+  await expect(page.locator('.toast')).toContainText(/Meditation.*full \+20 XP/);
+  expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(20);
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  const s = (await readState(page)).state;
+  expect(xpSum(s, '2026-03-10')).toBe(0);
+  expect(s.habitLogs).toHaveLength(0);
+});
+
+test('habits due sit directly under the hero, above the day line', async ({ page }) => {
+  await open(page, '2026-03-10T10:00:00');
+  const labels = await page.locator('.t-grid .section-header .label:first-child').allInnerTexts();
+  expect(labels.map((l) => l.toLowerCase()).indexOf('habits due')).toBeLessThan(labels.map((l) => l.toLowerCase()).indexOf('day line'));
+});
+
+test('the back button closes an open sheet and stays on the page', async ({ page }) => {
+  await open(page, '2026-03-10T09:30:00');
+  await page.getByRole('button', { name: /I'm up/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/today/);
+  await expect(page.locator('.today')).toBeVisible();
+  // closing with the button does not leave an extra history entry behind
+  await page.getByRole('button', { name: /I'm up/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/today/);
 });

@@ -130,3 +130,16 @@
 /* "All 8 →" in The one header: a small text link; an invisible padded hit area makes it a real thumb target (OnePanel only renders on Today) */
 .today .one-link { position: relative; display: inline-block; color: var(--t-accent); }
 .today .one-link::before { content: ''; position: absolute; inset: -14px -10px; }
+
+/* habits ring + label: one button that scrolls to the Habits due list */
+.hero-hab { display: flex; align-items: center; gap: 16px; padding: 4px 8px 4px 4px; margin: -4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r-control); }
+.hero-hab:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.hero-hab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.t-anchor { scroll-margin-top: 16px; }
+
+/* logged wake-up time: tap to correct */
+.wake-fix { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-control); text-decoration: underline dotted color-mix(in srgb, var(--text) 35%, transparent); text-underline-offset: 6px; }
+.wake-fix:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wake-sheet { display: grid; gap: 14px; }
+.wake-time { font: inherit; font-size: 1.6rem; padding: 10px 12px; min-height: 52px; border-radius: var(--r-control); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); width: 100%; max-width: 220px; }
+.wake-sheet-actions { display: flex; gap: 10px; flex-wrap: wrap; }
