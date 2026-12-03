@@ -195,12 +195,13 @@ test.describe('gym: PRs and XP', () => {
   test('a heavier set is a PR, awards body XP exactly once even after delete and re-log', async ({ page }) => {
     await open(page);
     const r = await openRow(page, 'Bench press');
-    const bodyXP = async () => ((await store(page)).xp ?? []).filter((e: { stat: string }) => e.stat === 'body').reduce((a: number, e: { amount: number }) => a + e.amount, 0);
+    // record XP only (the first set also ticks the Gym habit, which is body XP too)
+    const bodyXP = async () => ((await store(page)).xp ?? []).filter((e: { stat: string; ref?: string }) => e.stat === 'body' && e.ref?.startsWith('pr:')).reduce((a: number, e: { amount: number }) => a + e.amount, 0);
     await r.getByLabel('Weight in kg').fill('40'); await logBtn(r).click();
     await expect(r.locator('.gym-pr')).toHaveCount(0); // first-ever set is not a PR
     await r.getByLabel('Weight in kg').fill('50'); await logBtn(r).click();
     await expect(r.locator('.gym-pr')).toHaveCount(1);
-    await expect(page.getByRole('status')).toContainText('New PR');
+    await expect(page.getByRole('status').filter({ hasText: 'New PR' })).toBeVisible(); // the undo toast is a status too
     expect(await bodyXP()).toBe(15);
     await r.getByLabel('Delete set').nth(1).click();
     await r.getByLabel('Weight in kg').fill('50'); await logBtn(r).click();
@@ -244,7 +245,7 @@ test.describe('gym: add / skip / remove / reload plan', () => {
     const r = await openRow(page, 'Bench press');
     await r.getByRole('button', { name: 'Remove from today' }).click();
     await page.getByRole('button', { name: 'Save this list to the plan' }).click();
-    await expect(page.getByRole('status')).toContainText('Saved to your plan');
+    await expect(page.getByRole('status').filter({ hasText: 'Saved to your plan' })).toBeVisible(); // the undo toast is a status too
     await tab(page, 'Plan');
     const push = page.locator('.cy-row', { has: page.locator('.cy-name', { hasText: /^Push/ }) });
     await push.locator('.cy-h').click();

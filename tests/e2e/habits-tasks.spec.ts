@@ -8,6 +8,8 @@ const d = (offset: number, base = new Date()) => { const x = new Date(base.getFu
 
 /** Pre-load part of the persisted store (the rest falls back to defaults). Runs only when nothing is stored yet, so reloads keep state. */
 async function seedState(page: Page, partial: Record<string, unknown>) {
+  // the one-time "skill of the day" switch (src/lib/skillCycle.ts) would add its habit to these hand-made habit lists: mark it as done
+  if (partial.habits) partial = { ...partial, kv: [...((partial.kv as unknown[]) ?? []), { id: 'skill-cycle-v1', value: '1' }] };
   await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k as string)) localStorage.setItem(k as string, JSON.stringify({ state: p, version: 2 })); }, [KEY, partial] as const);
 }
 /** Form control inside a Field by its label text (labels wrap the control, so accessible-name matching is too loose). */
