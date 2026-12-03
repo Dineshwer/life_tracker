@@ -11,6 +11,7 @@ import { supabase } from './lib/supabase';
 import { scheduleEntertainmentMigration } from './entertainment/migrate';
 import { scheduleHabitFull } from './lib/habitFull';
 import { scheduleSkillCycle } from './lib/skillCycle';
+import { scheduleMissReconcile } from './lib/missReconcile';
 
 // PWA: apply new versions when the app is next backgrounded/refocused; check hourly
 try {
@@ -31,6 +32,7 @@ migrateLegacyPrefs(); // move any data kept only in this browser into the synced
 scheduleHabitFull(!!supabase); // starter habits show their full amount in the name, once
 scheduleSkillCycle(!!supabase); // skill of the day becomes a cycle (cyber, draw, cyber, photo), once
 scheduleEntertainmentMigration(!!supabase); // swap the old default channels for the new picks once (after the first cloud sync when signed in)
+scheduleMissReconcile(); // a "missed" penalty for a day that another device logged is taken back as soon as the log arrives
 createRoot(document.getElementById('root')!).render(
   <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
 );
