@@ -3,7 +3,7 @@ import type { ConflictEntry, SyncInfo } from '../../sync/types';
 const NOUN: Record<string, string> = {
   habits: 'habit', habitLogs: 'habit check-in', tasks: 'task', blocks: 'schedule block', workouts: 'workout', body: 'body measurement',
   journal: 'journal entry', rewards: 'reward', xp: 'XP entry', wake: 'wake-up log', books: 'book', conversations: 'conversation',
-  rejections: 'rejection', videos: 'video', channels: 'channel', oneLogs: 'daily exercise log', kv: 'saved setting', meta: 'settings',
+  rejections: 'rejection', videos: 'video', channels: 'channel', oneLogs: 'daily exercise log', moods: 'mood check-in', kv: 'saved setting', meta: 'settings',
 };
 export const nounOf = (collection: string) => NOUN[collection] ?? collection;
 

@@ -140,7 +140,7 @@ export default function Habits() {
               <div className="card hb-row hb-rise" key={h.id} style={{ ['--c' as string]: color, ['--i' as string]: 1 + Math.min(n++, 10) }}>
                 <div className="hb-id">
                   <button className="name" onClick={() => edit(h)}>{h.name}</button>
-                  <div className="hb-cad">{cadenceText(h)} &middot; {h.xp} XP</div>
+                  <div className="hb-cad">{h.mustDo && <span className="hb-must-tag">must-do</span>}{cadenceText(h)} &middot; {h.xp} XP</div>
                 </div>
                 {show('streaks') && (
                   <div className={`hb-streak${st.n ? ' on' : ''}`} title="Current streak">

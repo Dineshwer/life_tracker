@@ -20,6 +20,7 @@ const good: Record<string, unknown> = {
   courses: { id: 'PLabcdefghijk', kind: 'playlist', title: 'Course', topic: 'tech', list: 'mine', origin: 'pick', videos: [['abcdefghijk', 'Lecture', 60]], videosAt: 1 },
   oneLogs: { id: 'o1', date: '2026-11-01', exercise: 'pullups', sets: 1, reps: 10 },
   kv: { id: 'ledger-gym-start', value: '2026-10-01' },
+  moods: { id: 'mood:2026-11-01:morning', date: '2026-11-01', slot: 'morning', mood: 4, word: 'ok' },
   wake: { date: '2026-11-01', time: '07:05' },
   meta: { id: 'settings', theme: 'dark', wakeTime: '07:00', name: 'D', settledThrough: '2026-11-01' },
 };
@@ -41,6 +42,7 @@ const bad: Record<string, unknown[]> = {
   courses: [{ ...(good.courses as object), list: 'zzz' }, { ...(good.courses as object), kind: 'x' }],
   oneLogs: [{ ...(good.oneLogs as object), exercise: 'curls' }],
   kv: [{ id: 'k', value: 5 }, { value: 'x' }],
+  moods: [{ id: 'mood:2026-11-01:morning', date: '2026-11-01', slot: 'noon', mood: 4 }, { id: 'x', date: '2026-11-01', slot: 'morning', mood: 4 }, { id: 'mood:2026-11-01:morning', date: '2026-11-01', slot: 'morning', mood: 9 }],
   wake: [{ date: '2026-11-01', time: '7am' }, { time: '07:00' }],
   meta: [{ ...(good.meta as object), id: 'other' }, { ...(good.meta as object), theme: 'blue' }],
 };

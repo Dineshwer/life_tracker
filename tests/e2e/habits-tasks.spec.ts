@@ -142,11 +142,11 @@ test.describe('habits flows', () => {
   test('edit, archive and restore a habit', async ({ page }) => {
     await seedState(page, { habits: [mkHabit('a', 'Journal', { type: 'daily' })], habitLogs: [] });
     await open(page, '/habits');
-    await page.getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('button', { name: 'Journal', exact: true }).click();
     await fld(page, 'Name').fill('Journal nightly');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Journal nightly' })).toBeVisible();
-    await page.getByRole('button', { name: 'Journal nightly' }).click();
+    await expect(page.getByRole('button', { name: 'Journal nightly', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Journal nightly', exact: true }).click();
     await page.getByRole('button', { name: 'Archive' }).click();
     await expect(page.locator('.hb-row')).toHaveCount(0);
     await expect(page.locator('.hb-empty')).toBeVisible();

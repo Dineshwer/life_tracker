@@ -1,6 +1,6 @@
 import type { Workout, WorkoutSet, BodyEntry, QueueItem } from '../../types';
 import { fromISO } from '../../lib/dates';
-import { PROGRAM, PROGRAM_B } from './program';
+import { PROGRAM, PROGRAM_B, PROGRAM_R } from './program';
 import { synced } from '../../lib/synced';
 
 export type Unit = WorkoutSet['unit'];
@@ -98,7 +98,7 @@ export const bodyWeightSeries = (body: BodyEntry[]) =>
 
 // ---- plan (local to this page) ----
 export interface PlanExercise { id: string; name: string; sets: number; reps: number; unit: Unit; /** demo key into public/demos/manifest.json */ demo?: string; /** prescription text, e.g. "4 × 5 · start ~35 kg" */ text?: string; note?: string; one?: boolean }
-export interface PlanSession { id: string; name: string; days: number[]; exercises: PlanExercise[]; kind?: 'workout' | 'mobility' | 'free'; blurb?: string; /** Plan B: reps to reach within a time cap */ target?: { minutes: number; reps: number }; /** Plan B: which joints the day's tendon block loads */ tendon?: 'pull' | 'push' | 'legs' }
+export interface PlanSession { id: string; name: string; days: number[]; exercises: PlanExercise[]; kind?: 'workout' | 'mobility' | 'free'; blurb?: string; /** Plan B: reps to reach within a time cap */ target?: { minutes: number; reps: number }; /** Plan B: which joints the day's tendon block loads */ tendon?: 'pull' | 'push' | 'legs'; /** mobility sessions: the MOBILITY routine id to run */ routine?: string }
 export interface Plan { sessions: PlanSession[] }
 const PLAN_KEY = 'ledger-gym-plan';
 const uidp = () => Math.random().toString(36).slice(2, 10);
@@ -126,6 +126,15 @@ export const programPlanB = (): Plan => ({
     exercises: [{ id: uidp(), name: d.exercise, sets: 1, reps: d.target.reps, unit: d.unit, demo: d.demo, note: d.note }],
   })),
 });
+/** Plan A alternative: Rehab first, a beginner program (DRAFT). Session ids r1..r4. */
+export const programPlanRehab = (): Plan => ({
+  sessions: PROGRAM_R.map((d) => ({
+    id: d.id, name: d.name, days: [], kind: d.kind, blurb: d.blurb, ...(d.routine ? { routine: d.routine } : {}),
+    exercises: d.exercises.map((e) => ({ id: uidp(), name: e.name, sets: e.sets, reps: e.reps, unit: e.unit, demo: e.demo, text: e.text, note: e.note })),
+  })),
+});
+/** True when a plan is (still) the Rehab-first program: detected by its session ids. */
+export const isRehabPlan = (p: Plan): boolean => p.sessions.some((s) => PROGRAM_R.some((r) => r.id === s.id));
 export const defaultPlan = programPlan;
 export type PlanKeyName = 'A' | 'B';
 const keyFor = (k: PlanKeyName) => (k === 'A' ? PLAN_KEY : 'ledger-gym-planB');

@@ -1,0 +1,24 @@
+/* Settings > Partner */
+.ps { --ps-muted: color-mix(in srgb, var(--muted) 70%, var(--text)); --ps-accent: color-mix(in srgb, var(--accent) 50%, var(--text)); --ps-danger: color-mix(in srgb, var(--danger) 65%, var(--text)); }
+.ps .set-note { color: var(--ps-muted); }
+.ps-first { margin-top: 0; }
+.ps-linked { margin: 0; font-size: 1.05rem; line-height: 1.4; }
+.ps-linked strong { font-family: var(--font-display); font-style: var(--em-style); font-weight: var(--display-weight); font-size: 1.25rem; font-variation-settings: 'SOFT' 100, 'WONK' 1; }
+.ps-link { display: inline-flex; align-items: center; text-decoration: none; min-height: 44px; }
+.ps-cloud, .ps-archive { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--r-control); border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--text) 3%, transparent); font-size: 0.9rem; line-height: 1.45; }
+.ps-archive { margin: 0 0 12px; border-color: color-mix(in srgb, var(--accent-2) 35%, var(--line)); }
+.ps-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.ps-block > .label { color: var(--ps-muted); }
+.ps-tight { margin-top: 0; }
+.ps-code-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.ps-code { font-family: var(--font-mono); font-size: clamp(2.2rem, 11vw, 3rem); line-height: 1; letter-spacing: 0.16em; color: color-mix(in srgb, var(--accent-2) 60%, var(--text)); font-variant-numeric: tabular-nums; user-select: all; }
+.ps-code-side { display: grid; gap: 6px; justify-items: start; min-width: 0; flex: 1 1 180px; }
+.ps-hint { font-size: 0.82rem; color: var(--ps-muted); }
+.ps-enter { margin-bottom: 0; }
+.ps-enter .label { color: var(--ps-muted); }
+.ps-enter-row { display: flex; gap: 8px; }
+.ps-input { flex: 1; min-width: 0; font-family: var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; font-size: 1.1rem !important; }
+.ps-err { margin: 0; color: var(--ps-danger); font-size: 0.88rem; }
+.ps-sheet { display: grid; gap: 10px; }
+.ps-sheet p { margin: 0; line-height: 1.5; }
+.ps-sheet .set-actions { margin-top: 8px; }

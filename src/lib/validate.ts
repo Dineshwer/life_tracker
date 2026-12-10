@@ -66,7 +66,7 @@ const check = (it: R, s: Schema) => { for (const k in s) if (!s[k](it[k])) retur
 
 const SCHEMAS: Record<string, Schema> = {
   habits: {
-    id: ID, name: S(200, 1), stat: STAT, xp: N(0, MAX_XP), minimum: opt(S()), archived: opt(bool),
+    id: ID, name: S(200, 1), stat: STAT, xp: N(0, MAX_XP), minimum: opt(S()), archived: opt(bool), mustDo: opt(bool),
     cadence: (v) => isObj(v) && (v.type === 'daily' || (v.type === 'weekly' && num(v.perWeek, 1, 7)) || (v.type === 'days' && arrOf(E(0, 1, 2, 3, 4, 5, 6), 7)(v.days))),
     unit: opt((v) => isObj(v) && str(v.label, 100) && num(v.target, 0, 1e6)),
   },
@@ -105,6 +105,7 @@ const SCHEMAS: Record<string, Schema> = {
   },
   oneLogs: { id: ID, date: D, exercise: E('pullups', 'dips', 'pushups', 'rows', 'pikes', 'squats', 'splits', 'rdls'), sets: N(0, 1000), reps: N(0, 100_000), effort: opt(N(0, 10)) },
   kv: { id: ID, value: S(MAX_TEXT) },
+  moods: { id: (v) => typeof v === 'string' && /^mood:\d{4}-\d{2}-\d{2}:(morning|afternoon|evening|night)$/.test(v), date: D, slot: E('morning', 'afternoon', 'evening', 'night'), mood: E(1, 2, 3, 4, 5), word: opt(S(60)), at: opt(TS) },
   wake: { date: D, time: T },
   meta: {
     id: (v) => v === 'settings', theme: E('dark', 'light'), skin: opt(S(64)), wakeTime: T, weekendWake: opt(T), name: S(200),

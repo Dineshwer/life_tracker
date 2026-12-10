@@ -169,7 +169,7 @@ describe('typed tables: copy from public.records', () => {
   it('keeps data, versions, seqs and deleted items; cursors stay valid; 0009 then removes public.records', async () => {
     const db = await createDb({ upTo: 'legacy' }); const uid = await createUser(db); const other = await createUser(db);
     const rows: Parameters<typeof loadRecords>[2] = []; let seq = 10;
-    for (const c of COLLECTIONS) for (const it of [...FIXTURES[c].typical, ...FIXTURES[c].extras]) {
+    for (const c of COLLECTIONS.filter((x) => x !== 'moods')) for (const it of [...FIXTURES[c].typical, ...FIXTURES[c].extras]) { // moods came after public.records (0010)
       const id = syncId(c, it); if (rows.some((r) => r.collection === c && r.id === id)) continue;
       rows.push({ collection: c, id, data: it, deleted: false, version: 1 + (seq % 5), seq: seq += 3 });
     }

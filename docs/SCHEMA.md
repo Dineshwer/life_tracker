@@ -71,6 +71,25 @@ gets back exactly what it stored. On the live data `extra` is empty everywhere. 
   `take_backup`, `list_backups`, `restore_backup`. All internal functions (names starting with `_`) have EXECUTE revoked from
   public/anon/authenticated, because they take a user id (security fix, 2026-12-03).
 
+## Couple mode (migration 0010, applied 2026-12-10)
+Two accounts link as a couple with a one-time invite code. Each keeps their own data; the partner can READ part of it.
+
+| Piece | What it is |
+|---|---|
+| `moods` | New personal collection (mood check-ins, id `mood:<date>:<slot>`, slot morning/afternoon/evening/night, mood 1..5). Synced like every typed table. |
+| `habits.must_do` | The app's `Habit.mustDo` (needed for a good day). |
+| `couples` | `user_a` (made the invite), `user_b` (accepted), `ended_at`/`ended_by` when unlinked. One active couple per person (unique partial indexes + an advisory lock in `accept_invite`). |
+| `couple_invites` | 6-character codes (alphabet without 0/O/1/I), valid 48 h, used once; one open code per person. |
+| `couple_invite_attempts` | Wrong-code attempts; 10 per hour per person, then refused. |
+| `couple_items` | The couple's SHARED items as JSON (`collection` in rewards, tasks, habits, habitLogs, cheers, gratitude, challenges, checks, jar, quests, weeks, bets, reviews, rescues; max 20 kB each), with `version`/`seq` like push_records and `author`. Shapes: `src/couple/items.ts`. |
+
+Client functions (everything else is closed; no direct table access to any couple table):
+- `couple_status()`, `create_invite()`, `accept_invite(code)` (a wrong code RETURNS `{error}` so the attempt is recorded), `unlink_couple()`.
+- `pull_partner(after, limit)`: the partner's changes, only `habits, habitLogs, xp, workouts, wake, rejections, moods, meta`. Never tasks, journal, books, body, entertainment, kv. Empty when not linked.
+- `pull_couple(after, limit)` / `push_couple(items, device)`: shared items; after an unlink the last couple's items stay readable (read-only archive), writes are refused.
+
+Not in backups yet: `couple_items` (the personal snapshot covers moods and must_do). Live end-to-end check with the two test accounts: `node scripts/couple-live-check.mjs <test-users.env> [--setup] [--relink]`.
+
 ## Debugging examples
 ```sql
 -- today's XP per stat

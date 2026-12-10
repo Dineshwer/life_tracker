@@ -24,3 +24,4 @@ export const IconRejection = ({ size, ...p }: P) => (<svg {...base(size)} {...p}
 export const IconPlay = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.5 9.5l4 2.5-4 2.5z" /></svg>);
 export const IconBook = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" /></svg>);
 export const IconMore = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></svg>);
+export const IconTogether = ({ size, ...p }: P) => (<svg {...base(size)} {...p}><circle cx="8.5" cy="9" r="3" /><circle cx="15.5" cy="9" r="3" /><path d="M3 19c.8-3 3-4.5 5.5-4.5 1.4 0 2.6.4 3.5 1.2.9-.8 2.1-1.2 3.5-1.2 2.5 0 4.7 1.5 5.5 4.5" /></svg>);

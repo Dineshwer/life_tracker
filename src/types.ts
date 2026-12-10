@@ -14,6 +14,8 @@ export interface Habit {
   archived?: boolean;
   /** optional numeric target, e.g. 20 minutes */
   unit?: { label: string; target: number };
+  /** must-do: needed for a good day (couple mode) */
+  mustDo?: boolean;
 }
 
 export interface HabitLog {
@@ -110,3 +112,7 @@ export interface OneLog { id: string; date: ISODate; exercise: OneId; sets: numb
 
 /** A small synced setting or progress value (gym plan, mobility ticks, feed preferences...). `value` is a string (usually JSON). */
 export interface KV { id: string; value: string }
+
+/** A mood check-in: up to four a day (morning, afternoon, evening, night). Visible to a linked partner. */
+export type MoodSlot = 'morning' | 'afternoon' | 'evening' | 'night';
+export interface Mood { id: string; /** mood:<date>:<slot> */ date: ISODate; slot: MoodSlot; /** 1 low .. 5 great */ mood: 1 | 2 | 3 | 4 | 5; word?: string; at?: string }

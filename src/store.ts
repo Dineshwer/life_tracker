@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import type {
-  Habit, HabitLog, Task, TimeBlock, Workout, BodyEntry, JournalEntry, Reward, XPEvent, Settings, WakeLog, Book, Conversation, Rejection, Video, Channel, Course, OneLog, OneId, KV, ISODate,
+  Habit, HabitLog, Task, TimeBlock, Workout, BodyEntry, JournalEntry, Reward, XPEvent, Settings, WakeLog, Book, Conversation, Rejection, Video, Channel, Course, OneLog, OneId, KV, ISODate, Mood, MoodSlot,
 } from './types';
 import { addDays, today, isWeekend, fromISO, weekDays, minutes, nowHHMM } from './lib/dates';
 import { MISSED_PENALTY, TASK_XP } from './lib/xp';
@@ -29,7 +29,7 @@ interface State {
   tasks: Task[]; blocks: TimeBlock[];
   workouts: Workout[]; body: BodyEntry[];
   journal: JournalEntry[]; rewards: Reward[]; xp: XPEvent[];
-  wake: WakeLog[]; books: Book[]; conversations: Conversation[]; rejections: Rejection[]; videos: Video[]; channels: Channel[]; courses: Course[]; oneLogs: OneLog[]; kv: KV[];
+  wake: WakeLog[]; books: Book[]; conversations: Conversation[]; rejections: Rejection[]; videos: Video[]; channels: Channel[]; courses: Course[]; oneLogs: OneLog[]; kv: KV[]; moods: Mood[];
   settings: Settings; settledThrough: ISODate;
   /** Sync cache marker (NOT synced data, persisted with the store): proves the persisted store and the sync metadata belong together. See src/sync/engine.ts. */
   syncCache?: { id: string; owner: string; gen: number; ready: boolean };
@@ -60,6 +60,8 @@ interface State {
   setVideoWatched: (id: string, watched: boolean) => void;
   removeVideo: (id: string) => void;
   setKV: (id: string, value: string) => void;
+  /** set (or clear with mood null) one mood check-in for a day and slot */
+  logMood: (date: ISODate, slot: MoodSlot, mood: Mood['mood'] | null, word?: string) => void;
   removeKV: (id: string) => void;
   upsertCourse: (c: Course) => void;
   removeCourse: (id: string) => void;
@@ -72,7 +74,7 @@ interface State {
   importAll: (json: string) => SanitizeReport;
 }
 
-type CollectionKey = 'habits' | 'habitLogs' | 'tasks' | 'blocks' | 'workouts' | 'body' | 'journal' | 'rewards' | 'xp' | 'books' | 'conversations' | 'rejections' | 'videos' | 'channels' | 'courses' | 'oneLogs' | 'kv';
+type CollectionKey = 'habits' | 'habitLogs' | 'tasks' | 'blocks' | 'workouts' | 'body' | 'journal' | 'rewards' | 'xp' | 'books' | 'conversations' | 'rejections' | 'videos' | 'channels' | 'courses' | 'oneLogs' | 'kv' | 'moods';
 
 /* Write-behind: the whole store is serialised on every change, which is expensive with thousands of items, so writes are coalesced (200 ms) and
    flushed when the page is hidden/closed. In Node (tests) there is no window and writes are immediate. A failed write (quota) is remembered but
@@ -290,6 +292,12 @@ export const useStore = create<State>()(
         return !id || s.channels.some((c) => c.id === id) ? s : { channels: [...s.channels, { id, handle: clean, topic, ...(sub ? { sub } : {}), ...(cid ? { cid } : {}) }] };
       }),
       removeChannel: (id) => set((s) => ({ channels: s.channels.filter((c) => c.id !== id) })),
+      logMood: (date, slot, mood, word) => set((s) => {
+        const id = `mood:${date}:${slot}`;
+        const rest = s.moods.filter((m) => m.id !== id);
+        if (mood === null) return { moods: rest };
+        return { moods: [...rest, coerceItem('moods', { id, date, slot, mood, ...(word?.trim() ? { word: word.trim() } : {}), at: new Date().toISOString() })] };
+      }),
       setKV: (id, value) => set((s) => (s.kv.find((k) => k.id === id)?.value === value ? s : { kv: s.kv.some((k) => k.id === id) ? s.kv.map((k) => (k.id === id ? { ...k, value } : k)) : [...s.kv, { id, value }] })),
       upsertCourse: (c) => get().upsert('courses', c),
       removeCourse: (id) => get().remove('courses', id),

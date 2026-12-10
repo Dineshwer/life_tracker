@@ -55,7 +55,7 @@ describe('golden fixtures', () => {
     q('kv', (i) => (i.value as string).length === 200_000);
     q('body', (i) => (i.photo as string | undefined)?.length === 400_000);
     q('body', (i) => Object.keys((i.measurements as object) ?? {}).length === 100);
-    for (const c of COLLECTIONS) if (c !== 'wake' && c !== 'meta') q(c, (i) => String(i.id).length === 200);
+    for (const c of COLLECTIONS) if (c !== 'wake' && c !== 'meta' && c !== 'moods') q(c, (i) => String(i.id).length === 200); // moods ids have a fixed shape
   });
 
   it('prints the coverage table', () => {

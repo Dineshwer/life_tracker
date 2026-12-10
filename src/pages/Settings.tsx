@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { supabase } from '../lib/supabase';
 import { useSyncInfo } from '../sync/api';
-import { Field, Page } from '../components/ui';
+import { Button, Field, Page, Sheet } from '../components/ui';
+import { toast } from '../components/Toast';
+import { ALWAYS, TAB_LIST, setHiddenTabs, useHiddenTabs } from '../lib/tabs';
+import { applyPack, listPacks, type StarterPack } from '../lib/starterPack';
 import ThemePicker from '../components/ThemePicker';
 import { DataSyncSections } from '../components/sync/DataSyncSections';
 import { liveActions, useOnline } from '../components/sync/actions';
@@ -22,7 +25,7 @@ export default function Settings() {
   return (
     <Page title="Settings" kicker="Preferences">
       <div className="set-stack">
-        <section className="card set-card">
+        <section className="card set-card" style={{ ['--d' as string]: '30ms' }}>
           <div className="set-head"><h2 className="display set-h">Theme</h2></div>
           <p className="set-note" style={{ marginTop: 0 }}>Pick a look. It applies everywhere and syncs to your phone. Every theme has a dark and a light version.</p>
           <ThemePicker />
@@ -38,8 +41,72 @@ export default function Settings() {
           <p className="set-note">Tapping "I'm up" within 15 minutes of this time earns full Discipline XP.</p>
         </section>
 
+        <TabsSection />
+        <StarterPackSection />
+
         <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
       </div>
     </Page>
+  );
+}
+
+/** Show or hide each tab. Today and Settings always stay. */
+function TabsSection() {
+  const hidden = useHiddenTabs();
+  const flip = (to: string) => setHiddenTabs(hidden.includes(to) ? hidden.filter((x) => x !== to) : [...hidden, to]);
+  return (
+    <section className="card set-card" aria-labelledby="set-tabs-h" style={{ ['--d' as string]: '90ms' }}>
+      <div className="set-head"><h2 className="display set-h" id="set-tabs-h">Tabs</h2><span className="set-count">{TAB_LIST.length - hidden.length} shown</span></div>
+      <p className="set-note" style={{ marginTop: 0 }}>Hide the parts of Ledger you do not use. Nothing is deleted; turn a tab back on any time.</p>
+      <ul className="set-tabs">
+        {TAB_LIST.map((t) => {
+          const fixed = ALWAYS.includes(t.to); const on = fixed || !hidden.includes(t.to);
+          return (
+            <li key={t.to}>
+              <button type="button" role="switch" aria-checked={on} disabled={fixed} className="set-switch-row" onClick={() => flip(t.to)} data-tab={t.to}>
+                <span className="set-switch-l">{t.label}{fixed && <span className="set-fixed">Always shown</span>}</span>
+                <span className={`set-switch${on ? ' on' : ''}`} aria-hidden="true"><i /></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Ready-made setups. Hidden when there are none. */
+function StarterPackSection() {
+  const packs = useMemo(() => listPacks(), []);
+  const [pick, setPick] = useState<StarterPack | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  if (!packs.length) return null;
+  const apply = () => {
+    if (!pick) return;
+    try { const summary = applyPack(pick.id); setPick(null); toast(summary, { ms: 6000 }); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  };
+  return (
+    <section className="card set-card" aria-labelledby="set-pack-h" style={{ ['--d' as string]: '120ms' }} data-testid="starter-packs">
+      <div className="set-head"><h2 className="display set-h" id="set-pack-h">Starter pack</h2></div>
+      <p className="set-note" style={{ marginTop: 0 }}>A ready-made setup to start from: habits, wake time, gym program and tabs.</p>
+      <ul className="set-packs">
+        {packs.map((p) => (
+          <li key={p.id}>
+            <div className="set-pack-t">
+              <div className="set-pack-name">{p.name}{p.draft && <span className="set-tag">Draft</span>}</div>
+              <div className="set-pack-line">{p.line}</div>
+            </div>
+            <Button variant="ghost" onClick={() => { setErr(null); setPick(p); }} aria-label={`Apply ${p.name}`}>Apply</Button>
+          </li>
+        ))}
+      </ul>
+      <Sheet open={!!pick} onClose={() => setPick(null)} title={pick ? `Apply ${pick.name}?` : 'Apply'}>
+        <div className="set-pack-sheet">
+          <p>This replaces your habits (the old ones are archived), sets the wake time, the gym program and the tabs.</p>
+          {err && <p className="set-err" role="alert">{err}</p>}
+          <div className="set-actions"><Button onClick={apply}>Apply {pick?.name}</Button><Button variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div>
+        </div>
+      </Sheet>
+    </section>
   );
 }

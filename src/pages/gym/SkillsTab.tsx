@@ -4,6 +4,7 @@ import { today } from '../../lib/dates';
 import { SKILLS } from './program';
 import { DemoThumb } from './demos';
 import { synced } from '../../lib/synced';
+import './plan.css';
 
 const KEY = 'ledger-gym-skills';
 const read = (): Record<string, number> => { try { return JSON.parse(synced.getItem(KEY) ?? '{}'); } catch { return {}; } };
@@ -30,7 +31,7 @@ export default function SkillsTab({ onDemo }: { onDemo: (k: string) => void }) {
       <section className="card gym-design gym-rise">
         <span className="label gym-design-k">Skill tree</span>
         <p className="display gym-design-t">Pass the gate, unlock the next step.</p>
-        <p className="gym-muted">Tick a step only when you meet its gate with clean form. Planche and muscle-up work load your elbows and wrists heavily, so go slowly and stop on pain or tingling. Tap a thumbnail to see the form.</p>
+        <p className="gym-muted">Tick a step only when you meet its gate with clean form. New to this? Start with the first push-up and first pull-up ladders. Planche and muscle-up work load your elbows and wrists heavily, so go slowly and stop on pain or tingling. Tap a thumbnail to see the form.</p>
       </section>
       {SKILLS.map((sk) => {
         const cur = prog[sk.id] ?? 0;
@@ -38,6 +39,7 @@ export default function SkillsTab({ onDemo }: { onDemo: (k: string) => void }) {
           <section key={sk.id} className="card skill gym-rise">
             <div className="skill-head"><span className="display skill-name">{sk.name}</span><span className="label">{cur}/{sk.steps.length}</span></div>
             <div className="gym-muted skill-goal">{sk.goal}</div>
+            {sk.note && <p className="skill-note">{sk.note}</p>}
             <ol className="skill-steps">
               {sk.steps.map((st, i) => {
                 const state = i < cur ? 'done' : i === cur ? 'now' : 'next';

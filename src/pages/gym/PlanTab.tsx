@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { IconClose, IconPlus } from '../../components/icons';
 import { uid } from '../../store';
 import { today } from '../../lib/dates';
-import { programPlan, programPlanB, type Plan, type PlanExercise, type PlanSession, type Unit } from './lib';
+import { isRehabPlan, programPlan, programPlanB, programPlanRehab, type Plan, type PlanExercise, type PlanSession, type Unit } from './lib';
 import { TARGETS, scaleForWeek } from './program';
 import { DemoThumb } from './demos';
 import { agoText, analyse, dayDiff, type PlanKey } from './rotation';
@@ -11,6 +11,13 @@ import './plan.css';
 
 const KIND: Record<string, string> = { workout: 'Lifting', mobility: 'Mobility', free: 'Free day' };
 const split = (t?: string) => { const i = t?.indexOf(' · ') ?? -1; return i < 0 ? [t ?? '', ''] : [t!.slice(0, i), t!.slice(i + 3)]; };
+
+/** The two programs Plan A can run. Switching replaces Plan A and restarts it at week 1. */
+const PROGRAMS = [
+  { id: 'strength', name: 'Strength and skills (7-day)', line: 'Heavy lifting, calisthenics skills and two long mobility days.', make: programPlan },
+  { id: 'rehab', name: 'Rehab first: beginner (draft)', line: 'Neck and upper-back rehab first, light full-body strength, the first push-up and pull-up.', make: programPlanRehab },
+] as const;
+type ProgId = (typeof PROGRAMS)[number]['id'];
 
 const BLURB: Record<PlanKey, { name: string; line: string }> = {
   A: { name: 'Plan A', line: '4 lifting sessions and 2 mobility sessions in a rotating cycle, plus an optional free day.' },
@@ -31,10 +38,19 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
   const tgt = TARGETS[Math.min(12, week) - 1];
+  const rehab = mode === 'A' && isRehabPlan(plan);
+  const prog: ProgId = rehab ? 'rehab' : 'strength';
+  const switchTo = (id: ProgId) => {
+    if (id === prog) return;
+    const p = PROGRAMS.find((x) => x.id === id)!;
+    if (!window.confirm(`Switch Plan A to "${p.name}"? It replaces Plan A (your edits to it are lost) and restarts it at week 1.`)) return;
+    setPlan(p.make()); restartPlan('A');
+  };
+  const lineA = rehab ? '3 light full-body sessions and 1 rehab day in a rotating cycle. Rehab comes first, every day.' : BLURB.A.line;
 
   const patch = (id: string, f: (s: PlanSession) => PlanSession) => setPlan({ sessions: plan.sessions.map((s) => (s.id === id ? f(s) : s)) });
   const patchEx = (sid: string, eid: string, p: Partial<PlanExercise>) => patch(sid, (s) => ({ ...s, exercises: s.exercises.map((e) => (e.id === eid ? { ...e, ...p } : e)) }));
-  const reset = () => { if (window.confirm(`Replace Plan ${mode} with the original program? Your edits to it will be lost.`)) setPlan(mode === 'A' ? programPlan() : programPlanB()); };
+  const reset = () => { if (window.confirm(`Replace Plan ${mode} with the original program? Your edits to it will be lost.`)) setPlan(mode === 'A' ? (rehab ? programPlanRehab() : programPlan()) : programPlanB()); };
 
   const row = (s: PlanSession, i: number | null) => {
     const st = an.statuses.find((x) => x.id === s.id);
@@ -106,19 +122,36 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
         {(['A', 'B'] as PlanKey[]).map((k) => (
           <button key={k} className={mode === k ? 'on' : ''} aria-pressed={mode === k} onClick={() => setMode(k)}>
             <span className="cy-switch-n display">{BLURB[k].name}</span>
-            <span className="cy-switch-l">{BLURB[k].line}</span>
+            <span className="cy-switch-l">{k === 'A' ? lineA : BLURB[k].line}</span>
           </button>
         ))}
       </div>
 
+      {mode === 'A' && (
+        <section className="cy-prog" aria-label="Plan A program">
+          <div className="label">Plan A program</div>
+          <div className="cy-prog-opts" role="radiogroup" aria-label="Plan A program">
+            {PROGRAMS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={prog === p.id} className={prog === p.id ? 'on' : ''} onClick={() => switchTo(p.id)}>
+                <span className="cy-prog-dot" aria-hidden />
+                <span className="cy-prog-t"><span className="cy-prog-n">{p.name}</span><span className="cy-prog-l">{p.line}</span></span>
+              </button>
+            ))}
+          </div>
+          {rehab && (
+            <p className="cy-draft" role="note"><b>Draft: final version after her answers.</b> Weights stay light. Stop if the tingling gets worse or spreads; go back one step, and check with a doctor or physio.</p>
+          )}
+        </section>
+      )}
+
       <header className="cy-head">
         <div className="cy-head-l">
-          <div className="label">{BLURB[mode].name} · week {mode === 'A' ? Math.min(12, week) : week}{mode === 'A' ? ` of 12 · ${tgt.phase}` : ''}</div>
+          <div className="label">{BLURB[mode].name} · week {mode === 'A' && !rehab ? Math.min(12, week) : week}{mode === 'A' && !rehab ? ` of 12 · ${tgt.phase}` : rehab ? ' · rehab first' : ''}</div>
           <p className="cy-rule">No fixed weekdays. Do the one marked <b>up next</b>, or pick another. A session not done for {an.limits.sessions} sessions or {an.limits.days} days is locked in as next. One off day at most, never two in a row, and it still has minimal work.</p>
         </div>
         <div className="cy-head-r">
           <div className="cy-stat"><span className="display">{an.trained7}</span><span className="label">of 7 days</span></div>
-          {mode === 'A' && <div className="cy-stat wide"><span className="display">{tgt.bench}</span><span className="label">bench kg</span></div>}
+          {mode === 'A' && !rehab && <div className="cy-stat wide"><span className="display">{tgt.bench}</span><span className="label">bench kg</span></div>}
         </div>
       </header>
 

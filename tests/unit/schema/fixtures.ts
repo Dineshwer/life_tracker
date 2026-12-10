@@ -473,6 +473,23 @@ const F = {} as Record<Collection, CollectionFixtures>;
   };
 }
 
+/* ---------------- moods ---------------- */
+{
+  const base: Obj = { id: 'mood:2026-11-01:morning', date: '2026-11-01', slot: 'morning', mood: 3 };
+  F.moods = {
+    typical: [base, { id: 'mood:2026-11-01:night', date: '2026-11-01', slot: 'night', mood: 5, word: 'calm', at: '2026-11-01T21:30:00.000Z' }],
+    edge: [
+      ...(['morning', 'afternoon', 'evening', 'night'] as const).map((sl, i) => ({ id: `mood:2026-11-02:${sl}`, date: '2026-11-02', slot: sl, mood: (i + 1) as 1 | 2 | 3 | 4 })),
+      { id: 'mood:2026-11-03:evening', date: '2026-11-03', slot: 'evening', mood: 1, word: 'x'.repeat(60) },
+      { id: 'mood:2026-11-04:morning', date: '2026-11-04', slot: 'morning', mood: 2, word: 'é😀' },
+    ],
+    nulls: [{ ...base, id: 'mood:2026-11-05:morning', date: '2026-11-05', word: null }],
+    extras: [mut(base, { id: 'mood:2026-11-06:morning', date: '2026-11-06', energy: 3 })],
+    invalid: [inv(base, 'mood 0', { mood: 0 }), inv(base, 'mood 6', { mood: 6 }), inv(base, 'slot unknown', { slot: 'noon' }), inv(base, 'id shape', { id: 'm1' }),
+      inv(base, 'word 61', { word: 'x'.repeat(61) }), inv(base, 'date bad', { date: '2026-02-30' }), inv(base, 'mood string', { mood: '3' })],
+  };
+}
+
 /* ---------------- kv ---------------- */
 {
   const base: Obj = { id: 'crs:PL1', value: 'mine' };

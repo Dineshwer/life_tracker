@@ -5,6 +5,7 @@ import { today } from '../../lib/dates';
 import { MOBILITY, type MobRoutine } from './program';
 import { DemoThumb } from './demos';
 import { synced } from '../../lib/synced';
+import { isRehabPlan, loadPlan } from './lib';
 
 const key = (d: string) => `ledger-mobility-${d}`;
 const read = (d: string): string[] => { try { return JSON.parse(synced.getItem(key(d)) ?? '[]'); } catch { return []; } };
@@ -12,7 +13,10 @@ const read = (d: string): string[] => { try { return JSON.parse(synced.getItem(k
 export default function MobilityTab({ onDemo }: { onDemo: (k: string) => void }) {
   const d = today();
   const [done, setDone] = useState<string[]>(() => read(d));
+  // on the Rehab-first program the neck routine is the one to do every day; otherwise the day's routine
+  const [rehab] = useState(() => isRehabPlan(loadPlan('A')));
   const [open, setOpen] = useState<string | null>(() => {
+    if (rehab) return 'neck';
     const dow = new Date().getDay(); return dow === 3 ? 'wed' : dow === 0 ? 'sun' : 'primer';
   });
   const addXP = useStore((s) => s.addXP);
@@ -33,7 +37,7 @@ export default function MobilityTab({ onDemo }: { onDemo: (k: string) => void })
       <section className="card gym-design gym-rise">
         <span className="label gym-design-k">Mobility and flexibility</span>
         <p className="display gym-design-t">Every day, all seven.</p>
-        <p className="gym-muted">Primer before training, a short stretch after, long holds in the evening. Static holds go after lifting, not before. Soreness is fine, tightness is not. Stretches from your reels are tagged with their source.</p>
+        <p className="gym-muted">{rehab ? 'Neck and upper-back rehab comes first, every day and before every workout. ' : ''}Primer before training, a short stretch after, long holds in the evening. Static holds go after lifting, not before. Soreness is fine, tightness is not. Stretches from your reels are tagged with their source.</p>
       </section>
       {MOBILITY.map((r) => {
         const n = r.items.filter((_, i) => done.includes(`${r.id}:${i}`)).length;

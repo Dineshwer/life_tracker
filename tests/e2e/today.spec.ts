@@ -79,9 +79,11 @@ test('hero shows the date for the clock, and the skill of the day from the cycle
   await expect(page.locator('.t-date')).toContainText('9 March');
   const sk = page.getByTestId('skill-of-day');
   await expect(sk).toContainText('Cybersecurity');
+  await sk.getByRole('button', { name: 'Change' }).click();
   await sk.getByRole('button', { name: 'Swap to Drawing' }).click();
   await expect(sk).toContainText('Drawing. Portraits');
   await expect(page.locator('.hl-name', { hasText: 'Skill of the day' })).toContainText('Drawing');
+  await sk.getByRole('button', { name: 'Change' }).click();
   await sk.getByRole('button', { name: 'Back to Cybersecurity' }).click();
   await expect(sk).toContainText('Cybersecurity.');
 });
@@ -131,7 +133,7 @@ test('habit ring: full awards its XP, tapping again removes exactly that XP', as
   await expect(row).toHaveClass(/is-done/);
   let s = (await readState(page)).state;
   expect(xpSum(s, '2026-03-10')).toBe(20);
-  await expect(page.locator('.xp-big').first()).toContainText('+20');
+  await expect(page.locator('[data-testid=xp-today] .cap-val')).toContainText('+20');
   await row.getByRole('button', { name: /Log Meditation/ }).click();
   await expect(row).not.toHaveClass(/is-done/);
   s = (await readState(page)).state;
@@ -173,14 +175,14 @@ test('habit long-press logs the minimum, and does not also toggle full (desktop 
 test('habits-touched ring and counters follow the logs', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00'); // Tuesday: 9 daily habits due, gym (weekly) also due
   const total = await page.locator('.hl').first().locator('li').count();
-  await expect(page.locator('.hero-hab')).toHaveAttribute('aria-label', new RegExp(`^0 of ${total} habits done`));
+  await expect(page.locator('.hero-hab:not(.hero-xp)')).toHaveAttribute('aria-label', new RegExp(`^0 of ${total} habits done`));
   await page.locator('.hl li', { hasText: 'Journal' }).getByRole('button', { name: /Log Journal/ }).click();
   await page.locator('.hl li', { hasText: /^Reading/ }).getByRole('button', { name: 'min', exact: true }).click();
-  await expect(page.locator('.hero-hab')).toHaveAttribute('aria-label', new RegExp(`^2 of ${total} habits done`));
+  await expect(page.locator('.hero-hab:not(.hero-xp)')).toHaveAttribute('aria-label', new RegExp(`^2 of ${total} habits done`));
   await expect(page.locator('.prog-n')).toContainText(`2/${total}`);
   // tapping the ring scrolls the Habits due list into view
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.locator('.hero-hab').click({ force: true });
+  await page.locator('.hero-hab:not(.hero-xp)').click({ force: true });
   await expect(page.locator('#habits-due')).toBeInViewport();
 });
 
@@ -200,27 +202,16 @@ test('weekly habit leaves the list once the weekly target is met', async ({ page
 /* ---------- tasks and quick wins ---------- */
 const task = (o: Record<string, unknown>) => ({ id: 'tk' + Math.random().toString(36).slice(2, 7), done: false, context: 'personal', tags: [], effort: 1, stat: 'mind', ...o });
 
-test('tasks: complete awards effort XP, undo removes it, quick win completes it', async ({ page }) => {
+test('tasks: complete awards effort XP, undo removes it', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00');
   await patchState(page, (s) => { s.habits = []; s.tasks = [{ id: 't1', title: 'Water the plants', done: false, context: 'personal', tags: [], effort: 1, stat: 'body', date: '2026-03-10' }, { id: 't2', title: 'Big thing', done: false, context: 'job', tags: [], effort: 3, stat: 'skill', date: '2026-03-10' }]; });
-  await expect(page.locator('.qw-item', { hasText: 'Water the plants' })).toBeVisible();
   await page.getByRole('button', { name: 'Toggle Big thing' }).click();
   expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(40);
   await page.getByRole('button', { name: 'Toggle Big thing' }).click();
   expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(0);
-  await page.getByRole('button', { name: 'Complete Water the plants' }).click();
-  await expect(page.locator('.qw-item', { hasText: 'Water the plants' })).toHaveCount(0);
-  await expect(page.locator('.t-empty', { hasText: 'Nothing small is left' }).or(page.locator('.qw-item'))).toBeVisible();
+  await page.getByRole('button', { name: 'Toggle Water the plants' }).click();
   expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(10);
   await expect(page.locator('.hl li.is-done', { hasText: 'Water the plants' })).toBeVisible();
-});
-
-test('quick wins show at most three, cheapest first', async ({ page }) => {
-  await open(page, '2026-03-10T10:00:00');
-  const cards = page.locator('.qw-item');
-  expect(await cards.count()).toBeLessThanOrEqual(3);
-  const costs = (await cards.locator('.t-chip').allTextContents()).map((t) => Number(t.replace('+', '')));
-  expect(costs).toEqual([...costs].sort((a, b) => a - b));
 });
 
 test('recurring task: completing, undoing and completing again must not spawn duplicate next occurrences', async ({ page }) => {
@@ -245,62 +236,6 @@ test('many tasks (60) render without layout break', async ({ page }, info) => {
   expectCleanLayout(await layout(page, { touch: info.project.name !== 'desktop' }), '60 tasks');
 });
 
-/* ---------- day line ---------- */
-test('day line marks the current block with Now and dims past ones', async ({ page }) => {
-  await open(page, '2026-03-10T07:20:00');
-  await expect(page.locator('.dl-row.cur')).toHaveCount(1);
-  await expect(page.locator('.dl-row.cur')).toContainText('Meditation');
-  await expect(page.locator('.dl-row.cur .dl-now')).toHaveText('Now');
-  await expect(page.locator('.dl-row.past')).toHaveCount(1); // Wake 07:00-07:15
-});
-
-test('day line: nothing is current in a gap, everything is past late at night', async ({ page }) => {
-  await open(page, '2026-03-10T18:30:00');
-  await expect(page.locator('.dl-row.cur')).toHaveCount(0);
-  await open(page, '2026-03-10T23:30:00');
-  await expect(page.locator('.dl-row.past')).toHaveCount(await page.locator('.dl-row').count());
-});
-
-test('day line: weekend hides weekday-only blocks', async ({ page }) => {
-  await open(page, '2026-03-14T12:00:00');
-  await expect(page.locator('.dl-row', { hasText: 'Job' })).toHaveCount(0);
-  await expect(page.locator('.dl-row', { hasText: 'Agency' })).toHaveCount(0);
-  await open(page, '2026-03-10T12:00:00');
-  await expect(page.locator('.dl-row', { hasText: 'Job' })).toHaveCount(1);
-});
-
-test('day line: tapping completes with full XP, long-press / min via habit row, tap again clears', async ({ page }) => {
-  await open(page, '2026-03-10T07:20:00');
-  const ring = page.locator('.dl-row.cur').getByRole('button', { name: /Complete Meditation/ });
-  await ring.click();
-  await expect(ring).toHaveAttribute('aria-pressed', 'true');
-  expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(20);
-  // the habit list row mirrors the same state
-  await expect(page.locator('.hl li', { hasText: 'Meditation' })).toHaveClass(/is-done/);
-  await ring.click();
-  expect(xpSum((await readState(page)).state, '2026-03-10')).toBe(0);
-});
-
-test('day line empty state when no blocks are defined', async ({ page }) => {
-  await open(page, '2026-03-10T10:00:00');
-  await patchState(page, (s) => { s.blocks = []; });
-  await expect(page.locator('.t-empty', { hasText: 'No blocks are set' })).toBeVisible();
-});
-
-/* ---------- free time ---------- */
-test('free time left: weekday morning, evening, after bedtime, and overlapping blocks are not double counted', async ({ page }) => {
-  const free = async (at: string) => { await open(page, at); return (await page.locator('.cap-val').innerText()).trim(); };
-  // 10:00 -> 23:00 = 13h, minus job 10:00-18:00 (8h) and agency 19:00-20:30 (1.5h) = 3h 30m
-  expect(await free('2026-03-10T10:00:00')).toBe('3h 30m');
-  // 06:00 is before the 07:00 wake target, so the window starts at wake: 16h - 15m wake block - 8.5h job - 1.5h agency = 5h 45m
-  expect(await free('2026-03-10T06:00:00')).toBe('5h 45m');
-  expect(await free('2026-03-10T23:30:00')).toBe('0h 00m');
-  await patchState(page, (s) => { s.blocks = [{ id: 'a', title: 'Job', start: '09:30', end: '18:00', day: 'all', kind: 'fixed', fixed: true }, { id: 'b', title: 'Overlap', start: '17:00', end: '19:00', day: 'all', kind: 'agency' }]; });
-  await page.clock.setFixedTime(new Date('2026-03-10T17:30:00')); await page.reload();
-  // 17:30-23:00 = 5h30m, busy 17:30-19:00 once = 1h30m -> 4h 00m
-  await expect(page.locator('.cap-val')).toHaveText('4h 00m');
-});
-
 /* ---------- XP / settle ---------- */
 test('missed habits from past days are penalised exactly once, level never goes below 1', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00');
@@ -313,20 +248,16 @@ test('missed habits from past days are penalised exactly once, level never goes 
   await page.reload();
   s = (await readState(page)).state;
   expect((s.xp as any[]).filter((e) => e.amount < 0)).toHaveLength(penalties.length);
-  await expect(page.locator('.lv .lv-n').first()).toHaveText('1'); // stat levels clamp at 1
-  await expect(page.locator('.xp-big').first()).toContainText('+0'); // penalties are on past days, not today
+  await expect(page.locator('[data-testid=xp-today] .cap-val')).toContainText('+0'); // penalties are on past days, not today
 });
 
-test('XP today shows a signed number and the empty message when nothing earned', async ({ page }) => {
+test('XP today in the hero shows a signed number', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00');
-  await expect(page.locator('.rail-block', { hasText: 'XP today' }).or(page.locator('.xp-big').first())).toBeVisible();
-  await expect(page.getByText('Nothing earned yet')).toBeVisible();
+  await expect(page.locator('[data-testid=xp-today] .cap-val')).toHaveText('+0');
   await patchState(page, (s) => { s.xp = [{ id: 'x1', date: '2026-03-10', stat: 'mind', amount: 99999, reason: 'huge', ref: 'x:1' }]; });
-  await expect(page.locator('.xp-big').first()).toContainText('+99999');
+  await expect(page.locator('[data-testid=xp-today] .cap-val')).toContainText('+99999');
   await patchState(page, (s) => { s.xp = [{ id: 'x1', date: '2026-03-10', stat: 'mind', amount: -80, reason: 'neg', ref: 'x:1' }]; });
-  await expect(page.locator('.xp-big').first()).toContainText('-80');
-  const bar = await page.locator('.xp-big').first().locator('xpath=following-sibling::div[@role="progressbar"]').getAttribute('aria-valuenow');
-  expect(Number(bar)).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('[data-testid=xp-today] .cap-val')).toContainText('-80');
 });
 
 test('hero emblem reflects real level (huge XP does not break layout)', async ({ page }, info) => {
@@ -361,15 +292,6 @@ test('rejections widget links to /rejections and shows the count', async ({ page
   await expect(w).toContainText('137');
   await w.click();
   await expect(page).toHaveURL(/\/rejections/);
-});
-
-test('"All 8" link in The one panel is a real tap target and navigates', async ({ page }, info) => {
-  await visit(page, '/today', 'canopy', 'dark');
-  const link = page.locator('a.one-link');
-  const b = (await link.boundingBox())!;
-  if (info.project.name !== 'desktop') expect(b.height, 'tap target height').toBeGreaterThanOrEqual(32);
-  await link.click();
-  await expect(page).toHaveURL(/\/one/);
 });
 
 test('empty account: every section has a friendly empty state and no errors', async ({ page }, info) => {
@@ -448,16 +370,18 @@ test('toast: logging a habit confirms it and Undo removes the log and its XP', a
   expect(s.habitLogs).toHaveLength(0);
 });
 
-test('habits due sit directly under the hero, above the day line', async ({ page }) => {
+test('habits due come first; no day line, The one or quick wins', async ({ page }) => {
   await open(page, '2026-03-10T10:00:00');
   const labels = await page.locator('.t-grid .section-header .label:first-child').allInnerTexts();
-  expect(labels.map((l) => l.toLowerCase()).indexOf('habits due')).toBeLessThan(labels.map((l) => l.toLowerCase()).indexOf('day line'));
+  expect(labels[0].toLowerCase()).toBe('habits due');
+  for (const gone of ['day line', 'the one', 'quick wins']) expect(labels.map((l) => l.toLowerCase())).not.toContain(gone);
 });
 
 test('the back button closes an open sheet and stays on the page', async ({ page }) => {
   await open(page, '2026-03-10T09:30:00');
   await page.getByRole('button', { name: /I'm up/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForFunction(() => (history.state as { ledgerSheet?: number } | null)?.ledgerSheet); // the sheet owns a history entry a moment after it opens
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/today/);

@@ -75,9 +75,21 @@ export const CARDIO = [
 export interface MobItem { name: string; dose: string; demo?: string; src: string; note?: string }
 export interface MobRoutine { id: string; name: string; when: string; minutes: number; blurb: string; items: MobItem[] }
 
-const WR = 'Wrestler mobility reel', TK = 'Tim Kuijsters', GL = 'Glute-length reel', BC = 'Brett Contreras reel', MW = 'Morning warm-up reel', PL = 'Plan';
+const WR = 'Wrestler mobility reel', TK = 'Tim Kuijsters', GL = 'Glute-length reel', BC = 'Brett Contreras reel', MW = 'Morning warm-up reel', PL = 'Plan', RH = 'Rehab';
 
 export const MOBILITY: MobRoutine[] = [
+  { id: 'neck', name: 'Neck and upper-back rehab', when: 'Every day, and before every workout', minutes: 12, blurb: 'Calms the neck and the muscles below the traps and teaches the shoulder blades to sit back and down. Slow, easy reps. Stop any drill that makes the tingling worse or spread, and check with a doctor or physio before pushing on.', items: [
+    { name: 'Chin tucks', dose: '2 × 10, hold 5 s', src: RH, note: 'Slide the chin straight back (a double chin), not down. Lying on your back first; seated once that is easy.' },
+    { name: 'Deep neck nods', dose: '2 × 10', src: RH, note: 'Lying on your back, head on the floor: a tiny "yes" nod. Gentle, no straining at the front of the neck.' },
+    { name: 'Shoulder-blade squeeze, back and down', dose: '2 × 12, hold 3 s', src: RH, note: 'Pull the shoulder blades back and DOWN toward the back pockets. Never shrug up toward the ears.' },
+    { name: 'Wall slides', dose: '2 × 8', src: RH, note: 'Back and forearms on the wall, slide up only as far as the shoulders stay down. Works the low traps.' },
+    { name: 'Open book', dose: '8 each side', demo: 'thoracic_rot', src: RH, note: 'Lying on your side, knees bent: open the top arm across. Turns the upper back, not the neck.' },
+    { name: 'Cat-cow', dose: '10 slow reps', demo: 'cat_cow', src: RH },
+    { name: 'Doorway chest stretch', dose: '2 × 30 s', demo: 'chest_stretch', src: RH, note: 'Forearm on the door frame, step through gently. Back off if the hand tingles.' },
+    { name: 'Nerve glides (sliders)', dose: '10 easy each arm', src: RH, note: 'Arm out to the side, palm up. Bend the wrist back while tilting the head TOWARD that arm, then release both together. Gentle sliders only, never into tingling.' },
+    { name: 'Grip and fingers', dose: '2 × 15', demo: 'forearm_s', src: RH, note: 'Putty squeeze, finger extension against a rubber band, light wrist curls.' },
+    { name: "Child's pose", dose: '60 s', demo: 'childs', src: RH, note: 'Breathe slowly into the upper back.' },
+  ] },
   { id: 'primer', name: 'Daily primer', when: 'Every day, before training', minutes: 10, blurb: 'Loosens the back and hips and preps wrists and shoulders. Dynamic only: static holds go after lifting.', items: [
     { name: 'Arm circles and hip circles', dose: '30 s each', demo: 'arm_circles', src: MW, note: 'Loosen joints and spine, get rid of sleep stiffness.' },
     { name: 'Cat-cow', dose: '10 slow reps', demo: 'cat_cow', src: MW },
@@ -143,8 +155,27 @@ export const MOBILITY: MobRoutine[] = [
 // ---------------------------------------------------------------- skill ladders
 
 export interface SkillStep { name: string; gate: string; demo?: string }
-export interface Skill { id: string; name: string; goal: string; steps: SkillStep[] }
+export interface Skill { id: string; name: string; goal: string; steps: SkillStep[]; /** a safety note shown under the goal */ note?: string }
 export const SKILLS: Skill[] = [
+  { id: 'first-pushup', name: 'First push-up', goal: 'One full push-up, then 5, then 10', steps: [
+    { name: 'Wall push-up', gate: '3 × 12 with a straight body', demo: 'wall_pushup_hold' },
+    { name: 'Incline push-up (bench)', gate: '3 × 10', demo: 'pushup' },
+    { name: 'Low incline push-up (step)', gate: '3 × 8', demo: 'pushup' },
+    { name: 'Push-up negatives', gate: '3 × 3, 5 s down', demo: 'pushup' },
+    { name: 'First full push-up', gate: 'One clean rep, chest to the floor', demo: 'pushup' },
+    { name: '5 push-ups', gate: '5 clean in a row', demo: 'pushup' },
+    { name: '10 push-ups', gate: '10 clean in a row', demo: 'pushup' },
+  ] },
+  { id: 'first-pullup', name: 'First pull-up', goal: 'One strict pull-up', note: 'Skip the hanging steps (scapular pull-ups, dead hang) for now if they bring on tingling: rows and the pulldown build the same strength.', steps: [
+    { name: 'Inverted row, high bar', gate: '3 × 10', demo: 'inv_row' },
+    { name: 'Inverted row, waist-high bar', gate: '3 × 8', demo: 'inv_row' },
+    { name: 'Lat pulldown', gate: '3 × 10 at half your bodyweight', demo: 'lat_pulldown' },
+    { name: 'Scapular pull-ups', gate: '3 × 6, only with no tingling', demo: 'scap_pull' },
+    { name: 'Dead hang', gate: '20 s, only with no tingling', demo: 'bar_hang' },
+    { name: 'Band-assisted pull-up', gate: '3 × 5', demo: 'band_pullup' },
+    { name: 'Pull-up negatives', gate: '3 × 3, 5 s down', demo: 'pullup' },
+    { name: 'First pull-up', gate: 'One strict rep from a dead hang', demo: 'pullup' },
+  ] },
   { id: 'planche', name: 'Planche', goal: 'Planche and planche push-up (a multi-year goal)', steps: [
     { name: 'Planche lean', gate: '3 × 30 s, arms locked, shoulders well forward of the hands', demo: 'planche_lean' },
     { name: 'Pseudo-planche push-up', gate: '3 × 10 clean with a deep lean', demo: 'pppu' },
@@ -258,3 +289,46 @@ const POST: MobItem[] = [
 export function routineForB(sessionId: string, tendon: 'pull' | 'push' | 'legs'): MobRoutine {
   return { id: `bt-${sessionId}`, name: 'Tendon and mobility', when: 'Every day', minutes: 25, blurb: 'Not optional. Mobility first, then the day\'s tendon work, then the after-stretch. Easy effort: 60–70%, never all-out. Stop on pain or tingling.', items: [...PRE, ...TENDON[tendon], ...POST] };
 }
+
+// ---------------------------------------------------------------- Rehab first (beginner, DRAFT)
+/** A beginner program for a desk worker with trap pain and nerve tingling: rehab first, then strength, then the push-up and pull-up ladders.
+    DRAFT: to be finalised after her answers. Four sessions in a rotating cycle; every workout starts with two rehab drills. */
+export interface ProgR { id: string; name: string; kind: 'workout' | 'mobility'; blurb: string; routine?: string; exercises: ProgEx[] }
+const STOP = 'Stop if the tingling gets worse or spreads; go back one step.';
+const tucks = ex('Chin tucks', 2, 10, 'bw', undefined, '2 × 10 · hold 5 s', 'Chin straight back, not down. Rehab first.');
+export const PROGRAM_R: ProgR[] = [
+  { id: 'r1', name: 'Legs and core', kind: 'workout', blurb: `Two rehab drills, then legs and core. Light weights, slow reps, 2–3 reps left in every set. ${STOP}`, exercises: [
+    tucks,
+    ex('Shoulder-blade squeeze', 2, 12, 'bw', undefined, '2 × 12 · hold 3 s', 'Back and down, never shrug.'),
+    ex('Goblet squat', 3, 10, 'kg', 'goblet', '3 × 10 · start 4–6 kg', 'Hold the bell at the chest, elbows in.'),
+    ex('Hip thrust', 3, 10, 'kg', 'hip_thrust', '3 × 10'),
+    ex('Romanian deadlift', 3, 10, 'kg', 'rdl', '3 × 10 · light dumbbells', 'Let the arms hang, no shrug. Hinge at the hips, back flat.'),
+    ex('Leg curl', 2, 12, 'kg', 'leg_curl', '2 × 12'),
+    ex('Dead bug', 3, 8, 'bw', 'dead_bug', '3 × 8 each side', 'Lower back stays flat on the floor.'),
+    ex('Calf raise', 2, 15, 'kg', 'calf', '2 × 15'),
+  ] },
+  { id: 'r2', name: 'Upper back and push', kind: 'workout', blurb: `Two rehab drills, then the upper back that holds the shoulders down, and the first steps to a push-up. Very light. ${STOP}`, exercises: [
+    tucks,
+    ex('Wall slides', 2, 8, 'bw', undefined, '2 × 8', 'Low traps. Shoulders stay down.'),
+    ex('Seated cable row', 3, 12, 'kg', 'chest_row', '3 × 12 · light', 'Pull the shoulder blades back and down first, then the arms.'),
+    ex('Face pull', 3, 12, 'kg', 'face_pull', '3 × 12 · very light'),
+    ex('Lat pulldown', 3, 10, 'kg', 'lat_pulldown', '3 × 10 · light', 'Stop if the neck or arm tingles.'),
+    ex('Wall push-up', 3, 12, 'bw', 'wall_pushup_hold', '3 × 12', 'Body in one line. Step 1 of the push-up ladder.'),
+    ex('Push-up plus', 2, 10, 'bw', 'push_up_plus', '2 × 10', 'At the wall or on the knees: push the floor away at the top.'),
+    ex('Side plank on knees', 2, 20, 'sec', 'plank', '2 × 20 s each side'),
+  ] },
+  { id: 'r3', name: 'Full body and pull', kind: 'workout', blurb: `Two rehab drills, then legs, rows and the first steps to a pull-up. Light weights. ${STOP}`, exercises: [
+    tucks,
+    ex('Nerve glides (sliders)', 1, 10, 'bw', undefined, '10 easy each arm', 'Gentle sliders only, never into tingling.'),
+    ex('Leg press', 3, 12, 'kg', 'squat', '3 × 12 · light'),
+    ex('One-arm dumbbell row', 3, 10, 'kg', 'db_row', '3 × 10 each arm · 4–6 kg', 'Shoulder away from the ear.'),
+    ex('Inverted row, high bar', 3, 8, 'bw', 'inv_row', '3 × 8', 'Step 1 of the pull-up ladder.'),
+    ex('Incline push-up', 3, 8, 'bw', 'pushup', '3 × 8 · hands on a bench'),
+    ex('Glute bridge', 2, 12, 'bw', 'glute_bridge', '2 × 12'),
+    ex('Bird dog', 2, 8, 'bw', 'superman', '2 × 8 each side', 'Slow, keep the hips level.'),
+  ] },
+  { id: 'r4', name: 'Rehab and mobility day', kind: 'mobility', routine: 'neck', blurb: `The full neck and upper-back routine, slowly. Then an easy walk and one easy exercise. ${STOP}`, exercises: [
+    ex('Easy walk', 1, 20, 'bw', undefined, '20–30 min', 'Log 20 when done (minutes). Arms swinging loose.'),
+    ex('Wall push-up', 2, 10, 'bw', 'wall_pushup_hold', '2 × 10', 'Easy effort.'),
+  ] },
+];

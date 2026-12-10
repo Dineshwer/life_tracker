@@ -21,11 +21,12 @@ function Form({ habit, onSave, onClose }: { habit: Habit | null; onSave: (h: Hab
   const [min, setMin] = useState(habit?.minimum ?? '');
   const [ul, setUl] = useState(habit?.unit?.label ?? '');
   const [ut, setUt] = useState(habit?.unit?.target ?? 0);
+  const [must, setMust] = useState(!!habit?.mustDo);
   const valid = name.trim() && (kind !== 'days' || days.length > 0);
 
   const save = (archived?: boolean) => {
     const cadence: Habit['cadence'] = kind === 'daily' ? { type: 'daily' } : kind === 'weekly' ? { type: 'weekly', perWeek: Math.min(7, Math.max(1, per)) } : { type: 'days', days: [...days].sort() };
-    onSave({ id: habit?.id ?? uid(), name: name.trim(), stat, cadence, xp: Math.min(1000, Math.max(1, Math.round(xp) || 1)), minimum: min.trim() || undefined, unit: ul.trim() && ut > 0 ? { label: ul.trim(), target: ut } : undefined, archived: archived ?? habit?.archived });
+    onSave({ id: habit?.id ?? uid(), name: name.trim(), stat, cadence, xp: Math.min(1000, Math.max(1, Math.round(xp) || 1)), minimum: min.trim() || undefined, unit: ul.trim() && ut > 0 ? { label: ul.trim(), target: ut } : undefined, archived: archived ?? habit?.archived, mustDo: must || undefined });
     onClose();
   };
 
@@ -45,6 +46,10 @@ function Form({ habit, onSave, onClose }: { habit: Habit | null; onSave: (h: Hab
       <div className="hb-row2">
         <Field label="Unit (optional)"><input value={ul} placeholder="minutes" onChange={(e) => setUl(e.target.value)} /></Field>
         <Field label="Target"><input type="number" min={0} value={ut} onChange={(e) => setUt(+e.target.value)} /></Field>
+      </div>
+      <div className="hb-must">
+        <div className="hb-must-t"><span className="hb-must-n" id="hb-must-l">Must-do</span><span className="hb-must-h" id="hb-must-h">Needed for a good day in couple mode</span></div>
+        <button type="button" role="switch" aria-checked={must} aria-label="Must-do" aria-labelledby="hb-must-l" aria-describedby="hb-must-h" className="hb-switch" onClick={() => setMust(!must)}><i aria-hidden /></button>
       </div>
       <div className="hb-sheet-actions">
         {habit ? <Button type="button" variant="ghost" onClick={() => save(!habit.archived)}>{habit.archived ? 'Restore' : 'Archive'}</Button> : <span />}

@@ -12,7 +12,7 @@ import { useOne } from '../one/useOne';
 import CardioCard from './CardioCard';
 import DrillRows from './DrillRows';
 import { DemoBody, findDemoKey, useDemos } from './demos';
-import { computePRs, exerciseNames, fmtSet, lastSession, norm, num, PR_LABEL, queueFrom, shortDate, type Plan, type PlanSession, type Unit } from './lib';
+import { computePRs, exerciseNames, fmtSet, isRehabPlan, lastSession, norm, num, PR_LABEL, queueFrom, shortDate, type Plan, type PlanSession, type Unit } from './lib';
 import { MOBILITY, SKILLS, routineForB, scaleForWeek } from './program';
 import { agoText, analyse, dayDiff, type Analysis, type PlanKey } from './rotation';
 import { planStartDate, useGymLog, useGymPick } from './useGymState';
@@ -84,7 +84,7 @@ export default function LogTab({ plan, setPlan, mode, otherIds, onGoPlan }: { pl
       <RotationBar an={an} cycle={cycle} session={session} mode={mode} started={started} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen}
         onChoose={choose} onOff={() => takeOff('off')} onCant={() => takeOff('cant')} freeSession={plan.sessions.find((s) => s.kind === 'free')} onGoPlan={onGoPlan} />
       {offActive
-        ? <MinimalDay kind={an.offToday!.kind} onUndo={() => clear(mode, date, ['off', 'cant'])} nextName={cycle.find((s) => s.id === an.next)?.name} />
+        ? <MinimalDay rehab={mode === 'A' && isRehabPlan(plan)} kind={an.offToday!.kind} onUndo={() => clear(mode, date, ['off', 'cant'])} nextName={cycle.find((s) => s.id === an.next)?.name} />
         : <Day key={`${mode}:${session.id}`} workout={workout} todays={session} finished={finished} plan={plan} setPlan={setPlan} mode={mode} scale={scale}
             onFinish={() => { recordSession(); logHabit('gym', date, 'full'); }} onReopen={() => logHabit('gym', date, null)}
             onRecord={recordSession} addXP={addXP} upsert={upsert} past={past} names={exerciseNames(workouts)} />}
@@ -151,18 +151,20 @@ function RotationBar({ an, cycle, session, mode, started, pickerOpen, setPickerO
 
 // ------------------------------------------------------------------ off day
 
-function MinimalDay({ kind, onUndo, nextName }: { kind: 'off' | 'cant' | 'full' | 'free'; onUndo: () => void; nextName?: string }) {
+function MinimalDay({ kind, onUndo, nextName, rehab }: { kind: 'off' | 'cant' | 'full' | 'free'; onUndo: () => void; nextName?: string; rehab?: boolean }) {
   const { top } = useOne();
   const easy = ONE_BY_ID[top.id];
   const [open, setOpen] = useState<string | null | undefined>(undefined);
-  const primer = MOBILITY.find((m) => m.id === 'primer')!;
+  const primer = MOBILITY.find((m) => m.id === (rehab ? 'neck' : 'primer'))!;
   return (
     <>
       <section className="card lg-minimal">
         <div className="label">{kind === 'cant' ? "Can't today" : 'Off day'}</div>
         <h2 className="display lg-title">Minimal work today.</h2>
-        <p className="gym-muted">Do the tendon and mobility block and one easy exercise for about 10 minutes. Tomorrow is a full session{nextName ? ` (${nextName} is next)` : ''}. The cycle does not move today.</p>
-        <div className="lg-minimal-one"><div><div className="label">One easy exercise</div><div className="gym-set-ex">{easy.name}</div><div className="lg-rx mono">{easy.dose}</div></div><Link to="/one" className="gym-btn gym-btn-ghost gym-btn-sm lg-one-link">Log it in The one</Link></div>
+        <p className="gym-muted">Do the {rehab ? 'neck and upper-back rehab' : 'tendon and mobility block'} and one easy exercise for about 10 minutes. Tomorrow is a full session{nextName ? ` (${nextName} is next)` : ''}. The cycle does not move today.</p>
+        {rehab
+          ? <div className="lg-minimal-one"><div><div className="label">One easy exercise</div><div className="gym-set-ex">Wall push-up</div><div className="lg-rx mono">2 × 10</div></div></div>
+          : <div className="lg-minimal-one"><div><div className="label">One easy exercise</div><div className="gym-set-ex">{easy.name}</div><div className="lg-rx mono">{easy.dose}</div></div><Link to="/one" className="gym-btn gym-btn-ghost gym-btn-sm lg-one-link">Log it in The one</Link></div>}
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onUndo}>Undo, I'll train today</button>
       </section>
       <DrillRows routine={primer} openId={open} setOpenId={setOpen} />
@@ -286,7 +288,7 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
       </section>
       {flash && <div className="gym-flash lg-flash" role="status">{flash}</div>}
 
-      {mobility && <DrillRows routine={MOBILITY.find((m) => m.id === (todays.name.includes('shoulders') ? 'sun' : 'wed')) ?? MOBILITY[0]} openId={mobOpenArg} setOpenId={setOpenId} onProgress={(d, t) => { if (d * 2 >= t) onRecord(); }} />}
+      {mobility && <DrillRows routine={MOBILITY.find((m) => m.id === (todays.routine ?? (todays.name.includes('shoulders') ? 'sun' : 'wed'))) ?? MOBILITY[0]} openId={mobOpenArg} setOpenId={setOpenId} onProgress={(d, t) => { if (d * 2 >= t) onRecord(); }} />}
 
       <section className="acc-group">
         <div className="acc-group-h"><span className="label">{mobility ? "Today's one exercise" : "Today's exercises"}</span><span className="label mono">{doneN}/{queue.length}</span></div>

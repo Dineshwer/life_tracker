@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
-import { Bar, Button, Ring, SectionHeader, Sheet } from '../components/ui';
+import { Button, Ring, SectionHeader, Sheet } from '../components/ui';
 import { fmtTime, isWeekend, minutes, nowHHMM, today as todayISO } from '../lib/dates';
 import { logHabitUndoable, toggleTaskUndoable } from '../lib/feedback';
 import { toast } from '../components/Toast';
-import { BALANCE_BONUS, STATS, STAT_LABEL, balancedDays, levelFromXP, sumByStat } from '../lib/xp';
+import { BALANCE_BONUS, STAT_LABEL, balancedDays } from '../lib/xp';
 import HeroEmblem from '../components/emblems';
 import StatsSheet from '../components/StatsSheet';
 import RejectionMeter from './rejections/RejectionMeter';
 import { REJECTION_GOAL } from '../lib/rejections';
-import { DayLine } from './today/DayLine';
-import OnePanel from './one/OnePanel';
 import { RingTap } from './today/RingTap';
-import { blocksForDay, dueToday, fmtHours, freeMinutesLeft, statVar } from './today/helpers';
+import { dueToday, statVar } from './today/helpers';
 import { SKILLS, SKILL_HABIT, skillKey, skillState, type SkillId } from '../lib/skillCycle';
+import { CheersBanner, CoupleTiles, EveningNudge } from './today/Partner';
+import { MoodCheckIn } from './today/Mood';
+import { usePartner } from '../couple/hooks';
 import './today/today.css';
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -46,7 +47,7 @@ function WakeSheet({ open, onClose, initial, logged, onSave, onRemove }: { open:
 
 export default function Today() {
   const s = useStore();
-  const { habits, habitLogs: logs, tasks, blocks, xp, wake, settings, tapWake, settle } = s;
+  const { habits, habitLogs: logs, tasks, xp, wake, settings, tapWake, settle } = s;
   const d = todayISO();
   const [nowMin, setNow] = useState(nowMinutes);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -79,12 +80,10 @@ export default function Today() {
 
   const due = useMemo(() => dueToday(habits, logs, d), [habits, logs, d]);
   const todays = useMemo(() => tasks.filter((t) => !t.parentId && (t.date === d || t.horizon === 'today')), [tasks, d]);
-  const free = freeMinutesLeft(blocksForDay(blocks, d), target, nowMin);
 
   const todayEv = xp.filter((e) => e.date === d);
   const balancedToday = balancedDays(todayEv).length > 0;
   const todayXP = todayEv.reduce((a, e) => a + e.amount, 0) + (balancedToday ? BALANCE_BONUS : 0);
-  const byStat = sumByStat(xp);
   const kv = useStore((st) => st.kv);
   const setKV = useStore((st) => st.setKV);
   const removeKV = useStore((st) => st.removeKV);
@@ -92,10 +91,7 @@ export default function Today() {
   const skill = SKILLS[sk.today];
   const pickSkill = (id: SkillId) => (id === sk.expected ? removeKV(skillKey(d)) : setKV(skillKey(d), id));
 
-  const quick = [
-    ...due.filter((x) => x.level === 'none').map((x) => ({ key: x.h.id, title: x.h.name, cost: x.h.xp, color: statVar(x.h.stat), run: () => logHabitUndoable(x.h.id, d, 'min'), hint: x.h.minimum })),
-    ...todays.filter((t) => !t.done && t.effort === 1).map((t) => ({ key: t.id, title: t.title, cost: 10, color: statVar(t.stat), run: () => toggleTaskUndoable(t.id), hint: undefined as string | undefined })),
-  ].sort((a, b) => a.cost - b.cost).slice(0, 3);
+  const [swapOpen, setSwapOpen] = useState(false);
 
   const habitsDone = due.filter((x) => x.level !== 'none').length;
   const dayPct = due.length ? habitsDone / due.length : 0;
@@ -105,9 +101,13 @@ export default function Today() {
   const R = 34, C = 2 * Math.PI * R;
   let n = 0;
   const rise = () => ({ ['--i' as string]: n++ });
+  const linked = !!usePartner();
+  const nudge = hr >= 21 && habits.some((h) => !h.archived) && !logs.some((l) => l.date === d);
 
   return (
     <div className="today">
+      <CheersBanner />
+      <EveningNudge show={nudge} />
       <section className="card hero">
         <div className="hero-text">
           <div className="t-greet">{greet}, {settings.name}.</div>
@@ -115,10 +115,11 @@ export default function Today() {
           <div className="t-skill-line" data-testid="skill-of-day">
             <span className="label">Skill of the day{sk.done ? ' · done' : ''}</span>
             <span>{skill.line}</span>
-            {!sk.locked && (
+            {!sk.locked && !swapOpen && <span className="t-skill-swap"><button type="button" onClick={() => setSwapOpen(true)}>Change</button></span>}
+            {!sk.locked && swapOpen && (
               <span className="t-skill-swap">
                 {sk.swapped ? <button type="button" onClick={() => pickSkill(sk.expected)}>Back to {SKILLS[sk.expected].title}</button>
-                  : (['cyber', 'draw', 'photo'] as SkillId[]).filter((x) => x !== sk.today).map((x) => <button type="button" key={x} onClick={() => pickSkill(x)}>Swap to {SKILLS[x].title}</button>)}
+                  : (['cyber', 'draw', 'photo'] as SkillId[]).filter((x) => x !== sk.today).map((x) => <button type="button" key={x} onClick={() => { pickSkill(x); setSwapOpen(false); }}>Swap to {SKILLS[x].title}</button>)}
               </span>
             )}
             {sk.lockReason === 'skipped' && <span className="t-skill-note">Skipped last time, so no swap today.</span>}
@@ -148,7 +149,9 @@ export default function Today() {
           <div><div className="label">Habits done</div><div className="cap-sub">{due.length ? `${Math.round(dayPct * 100)}% of today's due · see list` : 'Nothing due today'}</div></div>
           </button>
           <div className="hero-sep" />
-          <div><div className="label">Free time left</div><div className="cap-val display">{fmtHours(free)}</div><div className="cap-sub">after job and agency</div></div>
+          <button type="button" className="hero-hab hero-xp" onClick={() => setStatsOpen(true)} aria-label={`XP today ${todayXP}. Open your stats`} data-testid="xp-today">
+            <div><div className="label">XP today</div><div className="cap-val display">{todayXP >= 0 ? '+' : ''}{todayXP}</div><div className="cap-sub">{balancedToday ? `incl. +${BALANCE_BONUS} balanced day` : 'tap for your stats'}</div></div>
+          </button>
         </div>
       </section>
 
@@ -175,23 +178,7 @@ export default function Today() {
             </ul>
           )}
 
-          <SectionHeader label="Day line" />
-          <DayLine nowMin={nowMin} rise={() => rise()} />
-
-          <OnePanel style={rise()} />
-
-          <SectionHeader label="Quick wins" right="low energy" />
-          {quick.length === 0 ? <p className="t-empty">Nothing small is left. You have done the easy part.</p> : (
-            <div className="qw rise" style={rise()}>
-              {quick.map((q) => (
-                <button className="qw-item card" key={q.key} onClick={q.run} style={{ ['--c' as string]: q.color }} aria-label={`Complete ${q.title}`}>
-                  <span className="qw-top"><i className="sdot" /><span className="t-chip mono">+{q.cost}</span></span>
-                  <span className="qw-t">{q.title}</span>
-                  {q.hint && <span className="hl-sub">{q.hint}</span>}
-                </button>
-              ))}
-            </div>
-          )}
+          {linked && <><SectionHeader label="Together" right="today" /><CoupleTiles date={d} style={rise()} /></>}
 
           <SectionHeader label="Tasks" right={todays.length ? `${todays.filter((t) => t.done).length} of ${todays.length}` : undefined} />
           {todays.length === 0 ? <p className="t-empty">No tasks for today. Add one from Tasks when something matters.</p> : (
@@ -211,27 +198,12 @@ export default function Today() {
               })}
             </ul>
           )}
+
+          <SectionHeader label="Mood" right="check-in" />
+          <MoodCheckIn date={d} hour={hr} style={rise()} compact />
         </div>
 
         <aside className="t-rail">
-          <SectionHeader label="XP today" />
-          <div className="card rail-block rise" style={rise()}>
-            <div className="xp-big display">{todayXP >= 0 ? '+' : ''}{todayXP}<small>xp</small></div>
-            <Bar pct={Math.max(0, todayXP) / 150} color="var(--accent-2)" height={4} />
-            <div className="hl-sub" style={{ marginTop: 10 }}>{todayXP > 0 ? (balancedToday ? `Earned so far today, including +${BALANCE_BONUS} for a balanced day.` : 'Earned so far today. XP in all four stats adds a balanced-day bonus.') : 'Nothing earned yet. One small thing is enough to start.'}</div>
-            <div className="lvs">
-              {STATS.map((st) => {
-                const l = levelFromXP(byStat[st]);
-                return (
-                  <div className="lv" key={st}>
-                    <div className="lv-top"><span className="label" style={{ color: `color-mix(in srgb, ${statVar(st)} 60%, var(--text))` }}>{STAT_LABEL[st]}</span><span className="lv-n display">{l.level}</span></div>
-                    <Bar pct={l.pct} color={statVar(st)} height={3} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           <SectionHeader label="The 1,000" />
           <Link to="/rejections" className="card rail-block rise rj-widget" style={rise()} aria-label="Open the rejections tracker">
             <div className="rj-w-top"><span className="xp-big display">{rejTotal}</span><span className="rj-w-of">/ {REJECTION_GOAL.toLocaleString()}</span></div>

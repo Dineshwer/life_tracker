@@ -32,7 +32,7 @@ export function seed() {
   ];
   const settings: Settings = { theme: 'dark', skin: 'canopy', wakeTime: '07:00', name: 'Dinesh' };
   return {
-    habits, habitLogs: [], tasks: [], blocks, workouts: [], body: [], journal: [], rewards, xp: [], wake: [], books: [], conversations: [], rejections: [], videos: [], channels: DEFAULT_CHANNELS, courses: [], oneLogs: [], kv: [],
+    habits, habitLogs: [], tasks: [], blocks, workouts: [], body: [], journal: [], rewards, xp: [], wake: [], books: [], conversations: [], rejections: [], videos: [], channels: DEFAULT_CHANNELS, courses: [], oneLogs: [], moods: [], kv: [],
     settings, settledThrough: addDays(today(), -1),
   };
 }
