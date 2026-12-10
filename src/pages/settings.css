@@ -47,3 +47,10 @@
 .set-pack-sheet p { margin: 0; line-height: 1.5; }
 .set-err { color: color-mix(in srgb, var(--danger) 65%, var(--text)); font-size: 0.88rem; }
 .set-pw { display: grid; gap: 12px; }
+
+.set-mood { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.set-mood-opt { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-control); background: none; color: var(--muted); font: inherit; cursor: pointer; text-align: left; }
+.set-mood-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
+.set-mood-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-mood-row { display: flex; gap: 8px; color: inherit; }
+.set-mood-l { font-weight: 600; color: var(--text); }

@@ -3,6 +3,7 @@ import { useStore } from '../../store';
 import { MOOD_WORDS, SLOTS, slotFor } from '../../couple/rules';
 import type { ISODate, Mood, MoodSlot } from '../../types';
 import './couple.css';
+import { MoodIcon } from '../../components/MoodIcon';
 
 /* Mood check-in: four slots a day. The current slot is preselected and marked "now"; tap a level to log it, tap it again to clear.
    An optional one-word note is saved with the level. */
@@ -36,7 +37,7 @@ export function MoodCheckIn({ date, hour, style, compact = false }: { date: ISOD
       {LEVELS.map((lv) => (
         <button key={lv} type="button" className={`mood-lv${cur?.mood === lv ? ' on' : ''}`} aria-pressed={cur?.mood === lv} onClick={() => pick(lv)}
           style={{ ['--c' as string]: LEVEL_C[lv] }}>
-          <i className="mood-bar" style={{ height: `${6 + lv * 3}px` }} aria-hidden="true" />
+          <span className="mood-ic"><MoodIcon level={lv} /></span>
           <span>{MOOD_WORDS[lv]}</span>
         </button>
       ))}
@@ -61,7 +62,7 @@ export function MoodCheckIn({ date, hour, style, compact = false }: { date: ISOD
             <button key={sl} type="button" role="tab" aria-selected={slot === sl} className={`mood-slot${slot === sl ? ' on' : ''}${sl === now ? ' now' : ''}`}
               onClick={() => setSlot(sl)} data-slot={sl} style={m ? { ['--c' as string]: LEVEL_C[m.mood] } : undefined}>
               <span className="mood-slot-n">{SLOT_LABEL[sl]}{sl === now ? <span className="mood-now"> · now</span> : null}</span>
-              <span className={`mood-slot-v${m ? ' set' : ''}`}>{m ? <><i className="mood-dot" />{MOOD_WORDS[m.mood]}{m.word ? `, ${m.word}` : ''}</> : 'Not logged'}</span>
+              <span className={`mood-slot-v${m ? ' set' : ''}`}>{m ? <><span className="mood-ic-s"><MoodIcon level={m.mood} size={16} /></span>{MOOD_WORDS[m.mood]}{m.word ? `, ${m.word}` : ''}</> : 'Not logged'}</span>
             </button>
           );
         })}

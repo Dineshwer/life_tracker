@@ -112,3 +112,11 @@
 .mood-more { border: 0; background: none; color: var(--t-accent, var(--accent)); font: inherit; font-size: .85rem; min-height: 44px; padding: 0 4px; cursor: pointer; }
 .ct-actions .btn { min-height: 44px; }
 .ct-actions .btn-ghost { color: var(--t-accent, var(--accent)); }
+
+/* mood icons (faces or weather, see components/MoodIcon): outline in muted ink, the chosen one in the accent with a small lift */
+.mood-ic { display: grid; place-items: center; color: var(--t-muted); transition: transform .15s var(--ease), color .15s; }
+.mood-lv:hover .mood-ic { color: var(--text); }
+.mood-lv.on .mood-ic { color: var(--t-accent, var(--accent)); transform: translateY(-2px) scale(1.08); }
+.mood-lv.on { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.mood-ic-s { display: inline-grid; place-items: center; color: var(--t-accent, var(--accent)); margin-right: 4px; vertical-align: -3px; }
+@media (prefers-reduced-motion: reduce) { .mood-ic { transition: none; } .mood-lv.on .mood-ic { transform: none; } }

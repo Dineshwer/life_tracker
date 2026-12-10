@@ -7,6 +7,7 @@ import { toast } from '../components/Toast';
 import { ALWAYS, TAB_LIST, setHiddenTabs, useHiddenTabs } from '../lib/tabs';
 import { applyPack, listPacks, type StarterPack } from '../lib/starterPack';
 import ThemePicker from '../components/ThemePicker';
+import { MoodIcon, setMoodStyle, useMoodStyle, type MoodStyle } from '../components/MoodIcon';
 import { DataSyncSections } from '../components/sync/DataSyncSections';
 import { liveActions, useOnline } from '../components/sync/actions';
 import './settings.css';
@@ -42,6 +43,7 @@ export default function Settings() {
         </section>
 
         <TabsSection />
+        <MoodIconSection />
         <StarterPackSection />
 
         <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
@@ -135,6 +137,26 @@ function PasswordCard() {
         {err && <p className="set-note" role="alert">{err}</p>}
         <div className="set-actions"><Button type="submit" disabled={!ok || busy}>{busy ? 'Saving…' : 'Change password'}</Button></div>
       </form>
+    </section>
+  );
+}
+
+/** Faces or weather for the mood check-in (per person, synced). */
+function MoodIconSection() {
+  const cur = useMoodStyle();
+  const opts: { id: MoodStyle; label: string }[] = [{ id: 'faces', label: 'Faces' }, { id: 'weather', label: 'Weather' }];
+  return (
+    <section className="card set-card" aria-labelledby="set-mood-h" data-testid="mood-icons">
+      <div className="set-head"><h2 className="display set-h" id="set-mood-h">Mood icons</h2></div>
+      <p className="set-note" style={{ marginTop: 0 }}>How the mood check-in looks, from low to great.</p>
+      <div className="set-mood" role="radiogroup" aria-label="Mood icons">
+        {opts.map((o) => (
+          <button key={o.id} type="button" role="radio" aria-checked={cur === o.id} className={`set-mood-opt${cur === o.id ? ' on' : ''}`} onClick={() => setMoodStyle(o.id)}>
+            <span className="set-mood-row" aria-hidden="true">{[1, 2, 3, 4, 5].map((l) => <MoodIcon key={l} level={l} size={24} style={o.id} />)}</span>
+            <span className="set-mood-l">{o.label}</span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }
