@@ -45,6 +45,7 @@ export default function Settings() {
         <StarterPackSection />
 
         <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
+        {supabase && email && <PasswordCard />}
       </div>
     </Page>
   );
@@ -107,6 +108,33 @@ function StarterPackSection() {
           <div className="set-actions"><Button onClick={apply}>Apply {pick?.name}</Button><Button variant="ghost" onClick={() => setPick(null)}>Cancel</Button></div>
         </div>
       </Sheet>
+    </section>
+  );
+}
+
+/** Change the account password (signed in, cloud only). */
+function PasswordCard() {
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const ok = pw.length >= 8 && pw === pw2;
+  const save = async () => {
+    if (!supabase || !ok) return;
+    setBusy(true); setErr(null);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    setPw(''); setPw2(''); toast('Password changed');
+  };
+  return (
+    <section className="card set-card" aria-labelledby="set-pw-h" data-testid="password-card">
+      <div className="set-head"><h2 className="display set-h" id="set-pw-h">Password</h2></div>
+      <form className="set-pw" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <Field label="New password (at least 8 characters)"><input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="Repeat it"><input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+        {pw2 && pw !== pw2 && <p className="set-note">The two passwords are different.</p>}
+        {err && <p className="set-note" role="alert">{err}</p>}
+        <div className="set-actions"><Button type="submit" disabled={!ok || busy}>{busy ? 'Saving…' : 'Change password'}</Button></div>
+      </form>
     </section>
   );
 }

@@ -46,3 +46,4 @@
 .set-pack-sheet { display: grid; gap: 10px; }
 .set-pack-sheet p { margin: 0; line-height: 1.5; }
 .set-err { color: color-mix(in srgb, var(--danger) 65%, var(--text)); font-size: 0.88rem; }
+.set-pw { display: grid; gap: 12px; }
