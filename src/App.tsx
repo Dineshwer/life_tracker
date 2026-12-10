@@ -38,6 +38,7 @@ const SyncUiLab = lazy(() => import('./pages/SyncUiLab')); // QA page: the Data 
 const AvatarLab = lazy(() => import('./pages/AvatarLab')); // QA page: keeps three.js out of the main bundle
 import SyncBanner from './components/SyncBanner';
 import { Toaster } from './components/Toast';
+import MoodPrompt from './components/MoodPrompt';
 import './styles/shell.css';
 
 const NAV = [
@@ -165,6 +166,7 @@ export default function App() {
           <button className="more-link" onClick={() => setTheme(storedTheme === 'dark' ? 'light' : 'dark')}>{storedTheme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}<span>{storedTheme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
         </nav>
       </Sheet>
+      <MoodPrompt />
       <Toaster />
     </div>
   );

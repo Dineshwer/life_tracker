@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useStore } from '../store';
+import { Button, Sheet } from './ui';
+import { toast } from './Toast';
+import { MoodIcon } from './MoodIcon';
+import { MOOD_WORDS, slotFor } from '../couple/rules';
+import { today } from '../lib/dates';
+import type { Mood, MoodSlot } from '../types';
+import './mood-prompt.css';
+
+/* The mood check-in popup: when the app is opened (or comes back to the front) and this time of day's check-in is not logged yet,
+   ask once. "Not now" hides it until the next slot (on this device). ?checkin=1 (a reminder notification) always opens it.
+   Not shown while a browser test drives the page (navigator.webdriver), unless ?checkin=1 asks for it. */
+
+const SKIP_KEY = 'ledger-mood-skip';
+const readSkip = (): string => { try { return localStorage.getItem(SKIP_KEY) ?? ''; } catch { return ''; } };
+const writeSkip = (v: string) => { try { localStorage.setItem(SKIP_KEY, v); } catch { /* ignore */ } };
+const LEVELS = [1, 2, 3, 4, 5] as const;
+const PHRASE: Record<MoodSlot, string> = { morning: 'this morning', afternoon: 'this afternoon', evening: 'this evening', night: 'tonight' };
+
+export default function MoodPrompt() {
+  const logMood = useStore((s) => s.logMood);
+  const moods = useStore((s) => s.moods);
+  const loc = useLocation(); const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState(''); // date:slot the popup is for
+  const [slot, setSlot] = useState<MoodSlot>('morning'); const [date, setDate] = useState(today());
+
+  useEffect(() => {
+    const forced = new URLSearchParams(loc.search).get('checkin') === '1';
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      const d = today(); const sl = slotFor(new Date().getHours()) as MoodSlot; const k = `${d}:${sl}`;
+      const logged = useStore.getState().moods.some((m) => m.date === d && m.slot === sl);
+      if (logged) return;
+      if (!forced && (readSkip() === k || navigator.webdriver)) return;
+      setDate(d); setSlot(sl); setKey(k); setOpen(true);
+    };
+    // a moment after opening, so a fresh device has pulled today's check-ins from the cloud first
+    const t = window.setTimeout(check, forced ? 300 : 1500);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', check); };
+  }, [loc.search]);
+
+  // logged meanwhile (another device, or the Today card): close
+  useEffect(() => { if (open && moods.some((m) => `${m.date}:${m.slot}` === key)) setOpen(false); }, [moods, open, key]);
+
+  const clearParam = () => {
+    const q = new URLSearchParams(loc.search);
+    if (q.has('checkin')) { q.delete('checkin'); nav({ pathname: loc.pathname, search: q.toString() ? `?${q}` : '' }, { replace: true }); }
+  };
+  const close = (skip: boolean) => { if (skip) writeSkip(key); setOpen(false); clearParam(); };
+  const pick = (lv: Mood['mood']) => {
+    logMood(date, slot, lv);
+    setOpen(false); clearParam();
+    toast(`Logged: ${MOOD_WORDS[lv]} ${PHRASE[slot]}`, { undo: () => useStore.getState().logMood(date, slot, null) });
+  };
+
+  return (
+    <Sheet open={open} onClose={() => close(true)} title={`How are you ${PHRASE[slot]}?`}>
+      <div className="mp" data-testid="mood-prompt">
+        <div className="mp-levels" role="group" aria-label={`How are you ${PHRASE[slot]}?`}>
+          {LEVELS.map((lv) => (
+            <button key={lv} type="button" className="mp-lv" onClick={() => pick(lv)}>
+              <span className="mp-ic"><MoodIcon level={lv} size={34} /></span>
+              <span>{MOOD_WORDS[lv]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mp-foot"><Button variant="ghost" onClick={() => close(true)}>Not now</Button></div>
+      </div>
+    </Sheet>
+  );
+}
