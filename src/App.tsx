@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { useStore } from './store';
@@ -72,8 +72,9 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   useEffect(() => { document.body.dataset.bar = barHidden ? 'hidden' : 'shown'; }, [barHidden]);
-  const mainRef = useRef<HTMLElement>(null);
-  useSectionSwipe(mainRef);
+  // a state ref, not useRef: <main> only appears after sign-in, and the swipe must attach when it does
+  const [mainEl, setMainEl] = useState<HTMLElement | null>(null);
+  useSectionSwipe(mainEl);
   const quick = useQuickAction();
   useMorphLinks();
   const page = usePageEnter();
@@ -124,7 +125,7 @@ export default function App() {
           {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
         </button>
       </aside>
-      <main className="main" ref={mainRef}>
+      <main className="main" ref={setMainEl}>
         <SyncBanner />
         <TopBar />
         <div className="route" key={page.key} data-enter={page.enter} style={zoomStyle}>

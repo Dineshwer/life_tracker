@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { haptic } from '../../lib/haptic';
 import { sectionOf, useSections } from '../../lib/nav';
@@ -17,13 +17,13 @@ const scrollsSideways = (el: Element | null, stop: Element): boolean => {
   return false;
 };
 
-export function useSectionSwipe(ref: RefObject<HTMLElement>) {
+export function useSectionSwipe(el: HTMLElement | null) {
   const sections = useSections(); const loc = useLocation(); const nav = useNavigate();
   const live = useRef({ sections, path: loc.pathname, nav });
   live.current = { sections, path: loc.pathname, nav };
 
   useEffect(() => {
-    const el = ref.current; if (!el) return;
+    if (!el) return;
     if (typeof window === 'undefined' || !('ontouchstart' in window)) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let x0 = 0, y0 = 0, t0 = 0, dx = 0, mode: 'idle' | 'x' | 'y' | 'off' = 'off';
@@ -83,5 +83,5 @@ export function useSectionSwipe(ref: RefObject<HTMLElement>) {
       el.removeEventListener('touchend', onEnd); el.removeEventListener('touchcancel', onEnd);
       el.style.transform = ''; el.style.opacity = ''; el.style.transition = '';
     };
-  }, [ref]);
+  }, [el]);
 }
