@@ -1,0 +1,77 @@
+/* Motion: one system for every theme (src/lib/motion.ts has the rules). Colours come from the theme; timing from here. */
+:root {
+  --spring: cubic-bezier(.34, 1.56, .64, 1);   /* overshoots a little, then settles: pops, rings, badges */
+  --swift: cubic-bezier(.2, .8, .2, 1);        /* fast out, soft landing: pages, sheets */
+  --exit: cubic-bezier(.4, 0, 1, 1);           /* leaving: speeds up as it goes */
+  --d-fast: 140ms; --d-mid: 260ms; --d-slow: 380ms;
+}
+
+/* ---------------- pages ----------------
+   Bar / swipe: the new section slides in from the side you moved towards. Top tabs: a shorter slide. Me and Settings: up from below.
+   The top bar and bottom bar stay still (they are outside .route). */
+.route { transform-origin: 50% 0; }
+.route[data-enter='right']     { animation: pg-from-right var(--d-slow) var(--swift); }
+.route[data-enter='left']      { animation: pg-from-left var(--d-slow) var(--swift); }
+.route[data-enter='tab-right'] { animation: pg-tab-right var(--d-mid) var(--swift); }
+.route[data-enter='tab-left']  { animation: pg-tab-left var(--d-mid) var(--swift); }
+.route[data-enter='up']        { animation: pg-up var(--d-slow) var(--swift); }
+.route[data-enter='down']      { animation: pg-down var(--d-mid) var(--swift); }
+.route[data-enter='zoom']      { animation: pg-zoom var(--d-slow) var(--swift); }
+.route[data-enter='fade']      { animation: pg-fade var(--d-mid) ease; }
+@keyframes pg-from-right { from { transform: translateX(22%); opacity: .2; } }
+@keyframes pg-from-left  { from { transform: translateX(-22%); opacity: .2; } }
+@keyframes pg-tab-right  { from { transform: translateX(36px); opacity: .3; } }
+@keyframes pg-tab-left   { from { transform: translateX(-36px); opacity: .3; } }
+@keyframes pg-up         { from { transform: translateY(48px) scale(.98); opacity: 0; } }
+@keyframes pg-down       { from { transform: translateY(-18px); opacity: .2; } }
+@keyframes pg-zoom       { from { transform: scale(.86); opacity: 0; } }
+@keyframes pg-fade       { from { opacity: 0; } }
+
+/* tiles growing into their page (View Transitions): the card's box stretches into the page while the rest cross-fades */
+::view-transition-group(morph) { animation-duration: var(--d-slow); animation-timing-function: var(--swift); }
+::view-transition-old(morph), ::view-transition-new(morph) { animation-duration: var(--d-mid); height: 100%; object-fit: cover; object-position: top; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--d-mid); }
+.tabbar { view-transition-name: tabbar; }
+
+/* ---------------- sheets: grow out of what you tapped, shrink back when closed ---------------- */
+.sheet-scrim { animation: fade var(--d-mid) ease; }
+.sheet { animation: sheet-rise var(--d-slow) var(--swift); }
+.sheet[data-origin] { animation: sheet-from var(--d-slow) var(--swift); }
+.sheet-scrim.closing { animation: fade-out 190ms var(--exit) forwards; pointer-events: none; }
+.sheet-scrim.closing .sheet { animation: sheet-out 190ms var(--exit) forwards; }
+.sheet-scrim.closing .sheet[data-origin] { animation: sheet-to 190ms var(--exit) forwards; }
+@keyframes sheet-rise { from { transform: translateY(40px); opacity: 0; } }
+@keyframes sheet-from { from { transform: translate(var(--fx, 0), var(--fy, 40px)) scale(.4); opacity: 0; } 60% { opacity: 1; } }
+@keyframes sheet-out { to { transform: translateY(40px); opacity: 0; } }
+@keyframes sheet-to { to { transform: translate(var(--fx, 0), var(--fy, 40px)) scale(.4); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@media (min-width: 860px) {
+  .sheet, .sheet[data-origin] { animation: sheet-side var(--d-slow) var(--swift); }
+  .sheet-scrim.closing .sheet, .sheet-scrim.closing .sheet[data-origin] { animation: sheet-side-out 190ms var(--exit) forwards; }
+  @keyframes sheet-side { from { transform: translateX(60px); opacity: 0; } }
+  @keyframes sheet-side-out { to { transform: translateX(60px); opacity: 0; } }
+}
+
+/* ---------------- press feedback: everything you can tap squishes a little ----------------
+   Uses `scale` (not `transform`) so it never fights an element's own transform. */
+:where(button, [role='button'], .tab, .topbar-tab, .topbar-me, .topbar-gear, a.card, [data-morph], .chip) { transition-property: scale, transform, background, color, border-color, box-shadow, opacity, filter; transition-duration: var(--d-fast); }
+:where(button, [role='button'], .topbar-tab, .topbar-me, .topbar-gear, .chip):active:not(:disabled) { scale: .95; }
+:where(a.card, [data-morph]):active { scale: .98; }
+.tab:active .tab-ic { scale: .84; }
+.tab .tab-ic { transition: scale var(--d-mid) var(--spring); }
+.tab.on .tab-ic { animation: tab-on var(--d-slow) var(--spring); }
+@keyframes tab-on { 0% { scale: .8; } 60% { scale: 1.12; } 100% { scale: 1; } }
+
+/* ---------------- small things that move ---------------- */
+.ring[data-just] svg { animation: tick-draw 320ms var(--swift); }
+@keyframes tick-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.tab-n, .tab-dot { animation: badge-pop var(--d-slow) var(--spring); }
+@keyframes badge-pop { 0% { scale: 0; } 70% { scale: 1.2; } 100% { scale: 1; } }
+.bar-fill { transition: width .6s var(--swift); }
+
+/* reduce motion: fades only, no slides, zooms or squish */
+@media (prefers-reduced-motion: reduce) {
+  .route[data-enter]:not([data-enter='none']) { animation: pg-fade 1ms; }
+  :where(button, [role='button'], a.card, [data-morph], .tab-ic):active { scale: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

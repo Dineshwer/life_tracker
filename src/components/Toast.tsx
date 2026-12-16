@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import './toast.css';
 import { haptic } from '../lib/haptic';
+import { playSound } from '../lib/sound';
 
 /* One confirmation bar for the whole app, just above the phone tab bar: "Meditation, full +20 XP · Undo".
    A new toast replaces the current one. Undo runs once and closes the bar. */
@@ -10,7 +11,7 @@ const useToastStore = create<{ t: ToastState | null }>(() => ({ t: null }));
 let seq = 0;
 
 export function toast(msg: string, opts: { undo?: () => void; ms?: number } = {}) {
-  haptic();
+  haptic(); playSound('tick');
   useToastStore.setState({ t: { id: ++seq, msg, undo: opts.undo, ms: opts.ms ?? (opts.undo ? 5000 : 3000) } });
 }
 export const dismissToast = () => useToastStore.setState({ t: null });

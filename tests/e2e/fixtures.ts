@@ -43,7 +43,16 @@ export async function shot(page: Page, info: TestInfo, name: string, fullPage = 
 
 export interface Layout { hscroll: number; offscreen: string[]; clipped: string[]; unstyledButtons: string[]; tinyTargets: string[]; emptyBox: string[]; tabbarGap: number | null }
 /** Structural checks that catch most layout bugs. All measurements are taken in the page. */
+/** Wait until the finite animations running now (page slides, sheets growing in) have finished: layout and contrast are measured at rest. */
+export async function settled(page: Page) {
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 5000)),
+  ])).catch(() => {});
+}
+
 export async function layout(page: Page, opts: { touch?: boolean } = {}): Promise<Layout> {
+  await settled(page);
   return page.evaluate((touch) => {
     const vw = window.innerWidth;
     const out = { hscroll: document.documentElement.scrollWidth - vw, offscreen: [] as string[], clipped: [] as string[], unstyledButtons: [] as string[], tinyTargets: [] as string[], emptyBox: [] as string[], tabbarGap: null as number | null };
@@ -95,6 +104,7 @@ export function expectCleanLayout(l: Layout, label: string, allow: Partial<Recor
 
 /** WCAG contrast violations from axe (the usual reason a theme looks wrong in one mode). Returns a short list. */
 export async function contrastIssues(page: Page, include?: string): Promise<string[]> {
+  await settled(page);
   let b = new AxeBuilder({ page }).withRules(['color-contrast']);
   if (include) b = b.include(include);
   const r = await b.analyze();

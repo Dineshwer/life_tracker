@@ -8,6 +8,7 @@ import { startCouple, stopCouple } from './couple/sync';
 import { wireCoupleEffects } from './couple/hooks';
 import { BottomBar, QuickSheets, RailNav, TopBar, useQuickAction } from './components/nav/Nav';
 import { useSectionSwipe } from './components/nav/useSectionSwipe';
+import { useMorphLinks, usePageEnter, useZoomStyle } from './lib/motion';
 import Auth from './Auth';
 import { DEFAULT_SKIN, loadSkinFonts } from './themes';
 import { setActiveSkin } from './lib/activeSkin';
@@ -38,8 +39,10 @@ const SyncUiLab = lazy(() => import('./pages/SyncUiLab')); // QA page: the Data 
 const AvatarLab = lazy(() => import('./pages/AvatarLab')); // QA page: keeps three.js out of the main bundle
 import SyncBanner from './components/SyncBanner';
 import { Toaster } from './components/Toast';
+import Celebrations from './components/celebrate/Celebrate';
 import MoodPrompt from './components/MoodPrompt';
 import './styles/shell.css';
+import './styles/motion.css';
 
 /* navigation: src/lib/nav.ts (sections) and src/components/nav (bottom bar, top bar, rail, swipe) */
 
@@ -72,6 +75,9 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   useSectionSwipe(mainRef);
   const quick = useQuickAction();
+  useMorphLinks();
+  const page = usePageEnter();
+  const zoomStyle = useZoomStyle(page.enter, page.key);
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
 
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -121,6 +127,7 @@ export default function App() {
       <main className="main" ref={mainRef}>
         <SyncBanner />
         <TopBar />
+        <div className="route" key={page.key} data-enter={page.enter} style={zoomStyle}>
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/today" element={<Today />} />
@@ -140,11 +147,13 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
+        </div>
       </main>
       <BottomBar hidden={barHidden} onQuick={quick.run} />
       <QuickSheets open={quick.open} close={quick.close} />
       <MoodPrompt />
       <Toaster />
+      <Celebrations />
     </div>
   );
 }

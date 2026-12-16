@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { haptic } from '../../lib/haptic';
 import { sectionOf, useSections } from '../../lib/nav';
+import { skipNextEnter } from '../../lib/motion';
 
 /* Swipe sideways on a phone to move to the previous / next section of the bottom bar (in your order). The page follows the finger
    and snaps. Ignored: vertical scrolls (the first clear direction wins), swipes that start within 24 px of a screen edge (the phone's
@@ -61,10 +62,10 @@ export function useSectionSwipe(ref: RefObject<HTMLElement>) {
       const fast = Math.abs(dx) / Math.max(1, Date.now() - t0) > 0.5 && Math.abs(dx) > 40;
       if (target >= 0 && target < ss.length && (Math.abs(dx) > innerWidth * 0.22 || fast)) {
         const dir = dx < 0 ? -1 : 1;
-        if (reduce) { set(0); go(ss[target].pages[0].to); haptic(); return; }
+        if (reduce) { set(0); skipNextEnter(); go(ss[target].pages[0].to); haptic(); return; }
         set(dir * innerWidth * 0.5, 120);
         window.setTimeout(() => {
-          go(ss[target].pages[0].to); haptic();
+          skipNextEnter(); go(ss[target].pages[0].to); haptic();
           set(-dir * innerWidth * 0.3); // the new page comes in from the other side
           requestAnimationFrame(() => requestAnimationFrame(() => set(0, 180)));
           window.setTimeout(() => { el.style.transition = ''; }, 220);

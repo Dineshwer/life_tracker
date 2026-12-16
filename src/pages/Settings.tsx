@@ -9,6 +9,7 @@ import { SECTIONS, setNavOrder, useNavOrder, type SectionId } from '../lib/nav';
 import { applyPack, listPacks, type StarterPack } from '../lib/starterPack';
 import ThemePicker from '../components/ThemePicker';
 import { MoodIcon, setMoodStyle, useMoodStyle, type MoodStyle } from '../components/MoodIcon';
+import { setSoundsOn, useSoundsOn } from '../lib/sound';
 import { DataSyncSections } from '../components/sync/DataSyncSections';
 import { liveActions, useOnline } from '../components/sync/actions';
 import './settings.css';
@@ -46,6 +47,7 @@ export default function Settings() {
         <BarOrderSection />
         <TabsSection />
         <MoodIconSection />
+        <SoundsSection />
         <StarterPackSection />
 
         <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
@@ -159,6 +161,21 @@ function MoodIconSection() {
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Soft sounds for taps, wins and celebrations. Off by default; per person, synced. */
+function SoundsSection() {
+  const on = useSoundsOn();
+  return (
+    <section className="card set-card" aria-labelledby="set-sound-h" data-testid="sounds">
+      <div className="set-head"><h2 className="display set-h" id="set-sound-h">Sounds</h2></div>
+      <p className="set-note" style={{ marginTop: 0 }}>Soft sounds when you log something or hit a milestone.</p>
+      <button type="button" role="switch" aria-checked={on} className="set-switch-row" onClick={() => setSoundsOn(!on)} data-testid="sounds-switch">
+        <span className="set-switch-l">Play sounds</span>
+        <span className={`set-switch${on ? ' on' : ''}`} aria-hidden="true"><i /></span>
+      </button>
     </section>
   );
 }

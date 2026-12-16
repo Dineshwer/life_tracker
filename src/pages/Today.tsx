@@ -16,6 +16,7 @@ import { SKILLS, SKILL_HABIT, skillKey, skillState, type SkillId } from '../lib/
 import { CheersBanner, CoupleTiles, EveningNudge } from './today/Partner';
 import { MoodCheckIn } from './today/Mood';
 import { usePartner } from '../couple/hooks';
+import { useCountUp } from '../lib/motion';
 import './today/today.css';
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -84,6 +85,7 @@ export default function Today() {
   const todayEv = xp.filter((e) => e.date === d);
   const balancedToday = balancedDays(todayEv).length > 0;
   const todayXP = todayEv.reduce((a, e) => a + e.amount, 0) + (balancedToday ? BALANCE_BONUS : 0);
+  const xpShown = useCountUp(todayXP);
   const kv = useStore((st) => st.kv);
   const setKV = useStore((st) => st.setKV);
   const removeKV = useStore((st) => st.removeKV);
@@ -150,7 +152,7 @@ export default function Today() {
           </button>
           <div className="hero-sep" />
           <button type="button" className="hero-hab hero-xp" onClick={() => setStatsOpen(true)} aria-label={`XP today ${todayXP}. Open your stats`} data-testid="xp-today">
-            <div><div className="label">XP today</div><div className="cap-val display">{todayXP >= 0 ? '+' : ''}{todayXP}</div><div className="cap-sub">{balancedToday ? `incl. +${BALANCE_BONUS} balanced day` : 'tap for your stats'}</div></div>
+            <div><div className="label">XP today</div><div className="cap-val display">{todayXP >= 0 ? '+' : ''}{xpShown}</div><div className="cap-sub">{balancedToday ? `incl. +${BALANCE_BONUS} balanced day` : 'tap for your stats'}</div></div>
           </button>
         </div>
       </section>
