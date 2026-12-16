@@ -42,17 +42,15 @@ test.describe('character theme matrix', () => {
 
 test.describe('shell theme matrix', () => {
   for (const skin of SKINS) for (const mode of MODES) {
-    test(`more sheet + tab bar · ${skin} · ${mode}`, async ({ page }, info) => {
+    test(`tab bar + top bar · ${skin} · ${mode}`, async ({ page }, info) => {
       test.skip(!isPhone(info), 'tab bar is phone only');
       const w = watch(page);
       await visit(page, '/today', skin, mode);
       await expect(page.locator('.tabbar .tab')).toHaveCount(5);
       expect(await contrastIssues(page, '.tabbar'), 'tabbar contrast').toEqual([]);
-      await page.getByRole('button', { name: 'More' }).click();
-      await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
-      expect(await contrastIssues(page, '.sheet'), 'sheet contrast').toEqual([]);
-      expectCleanLayout(await layout(page, { touch: true }), `more ${skin} ${mode}`, { tabbarGap: /./ });
-      if (process.env.SHOTS) await shot(page, info, `more-${skin}-${mode}`);
+      expect(await contrastIssues(page, '.topbar'), 'topbar contrast').toEqual([]);
+      expectCleanLayout(await layout(page, { touch: true }), `bars ${skin} ${mode}`, { tabbarGap: /./ });
+      if (process.env.SHOTS) await shot(page, info, `bars-${skin}-${mode}`);
       w.stop();
       expect(w.errors).toEqual([]);
     });
@@ -238,8 +236,8 @@ test.describe('shell flows', () => {
   test('browser back and forward walk the history', async ({ page }, info) => {
     await visit(page, '/today', 'canopy', 'dark');
     const go = async (name: string) => {
-      if (isPhone(info)) await page.locator('.tabbar').getByRole('link', { name }).click();
-      else await page.locator('.rail').getByRole('link', { name }).click();
+      if (isPhone(info)) await (name === 'Habits' ? page.locator('.topbar-tab', { hasText: 'Habits' }) : page.locator('.tabbar .tab', { hasText: new RegExp(name, 'i') })).click();
+      else await page.locator('.rail').getByRole('link', { name, exact: true }).click();
     };
     await go('Habits'); await expect(page).toHaveURL(/\/habits/);
     await go('Tasks'); await expect(page).toHaveURL(/\/tasks/);
@@ -254,43 +252,33 @@ test.describe('shell flows', () => {
     await visit(page, '/settings', 'canopy', 'dark');
     await page.evaluate(() => scrollTo(0, 400));
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(100);
-    await page.locator('.tabbar').getByRole('link', { name: 'Habits' }).click();
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); // scrolling up brings the bar back
+    await page.locator('.tabbar .tab', { hasText: /gym/i }).click();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => scrollY), 'new page starts at top').toBeLessThan(20);
   });
 
-  test('tab bar: 5 tabs, active highlight incl. More for non-tab routes', async ({ page }, info) => {
+  test('tab bar: 5 sections, the active one follows the page (incl. its top tabs); you and settings are top-right', async ({ page }, info) => {
     test.skip(!isPhone(info), 'phone');
     await visit(page, '/gym', 'canopy', 'dark');
     await expect(page.locator('.tabbar .tab')).toHaveCount(5);
-    await expect(page.locator('.tabbar .tab.on')).toHaveText(/Gym/);
+    await expect(page.locator('.tabbar .tab.on')).toHaveText(/Gym/i);
     await visit(page, '/journal', 'canopy', 'dark');
     await expect(page.locator('.tabbar .tab.on')).toHaveCount(1);
-    await expect(page.locator('.tabbar .tab.on')).toHaveText(/More/);
+    await expect(page.locator('.tabbar .tab.on')).toHaveText(/Mind/i);
+    await expect(page.locator('.topbar-tab.on')).toHaveText('Journal');
+    await page.locator('.topbar-me').click(); await expect(page).toHaveURL(/\/character/);
+    await expect(page.locator('.tabbar .tab.on')).toHaveCount(0);
+    await page.locator('.topbar-gear').click(); await expect(page).toHaveURL(/\/settings/);
   });
 
-  test('More sheet: opens, navigates, closes with Escape, scrim and Close', async ({ page }, info) => {
-    test.skip(!isPhone(info), 'phone');
-    await visit(page, '/today', 'canopy', 'dark');
-    const more = page.getByRole('button', { name: 'More' });
-    const dlg = page.getByRole('dialog', { name: 'More' });
-    await more.click(); await expect(dlg).toBeVisible();
-    await page.keyboard.press('Escape'); await expect(dlg).toHaveCount(0);
-    await more.click(); await expect(dlg).toBeVisible();
-    await page.mouse.click(196, 30); await expect(dlg).toHaveCount(0);
-    await more.click(); await dlg.getByRole('button', { name: 'Close' }).click(); await expect(dlg).toHaveCount(0);
-    await more.click(); await dlg.getByRole('link', { name: 'Journal' }).click();
-    await expect(page).toHaveURL(/\/journal/); await expect(dlg).toHaveCount(0);
-    await more.click(); await expect(dlg.locator('.more-link.on')).toHaveText(/Journal/);
-  });
-
-  test('theme toggle flips data-theme (rail on desktop, More sheet on phone)', async ({ page }, info) => {
+  test('theme toggle flips data-theme (rail on desktop)', async ({ page }, info) => {
     await page.goto('/today?demo=1', { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); localStorage.clear(); });
     await page.goto('/today?demo=1&skin=canopy', { waitUntil: 'domcontentloaded' });
     const t0 = await page.evaluate(() => document.documentElement.dataset.theme);
-    if (isPhone(info)) { await page.getByRole('button', { name: 'More' }).click(); await page.getByRole('button', { name: /light mode|dark mode/i }).click(); }
-    else await page.getByRole('button', { name: 'Toggle theme' }).click();
+    test.skip(isPhone(info), 'on phones the light/dark switch is in Settings (covered by the settings suite)');
+    await page.getByRole('button', { name: 'Toggle theme' }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).not.toBe(t0);
   });
 

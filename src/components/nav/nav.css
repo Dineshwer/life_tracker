@@ -1,0 +1,30 @@
+/* bottom bar: the five sections in your order */
+.tabbar { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); transition: transform .22s var(--ease), opacity .22s; }
+.tabbar.hide { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+.tab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; min-height: 52px; align-content: center; }
+.tab-ic { position: relative; display: grid; place-items: center; }
+.tab-dot { position: absolute; top: -2px; right: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 2px var(--surface); }
+.tab-n { position: absolute; top: -6px; right: -12px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 700 10px/17px var(--font-ui); font-style: normal; letter-spacing: 0; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+@media (prefers-reduced-motion: reduce) { .tabbar { transition: none; } }
+
+/* top of every page: this section's page tabs, your initial, settings */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: max(12px, env(safe-area-inset-top, 0px)) 0 4px; }
+.topbar-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.topbar-tabs::-webkit-scrollbar { display: none; }
+.topbar-tab { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); color: var(--muted); text-decoration: none; font-size: .86rem; font-weight: 600; }
+.topbar-tab.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.topbar-ic { display: flex; gap: 8px; flex: none; }
+.topbar-me, .topbar-gear { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-strong); background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text); text-decoration: none; font-weight: 800; font-size: .95rem; }
+.topbar-me.on, .topbar-gear.on { border-color: var(--accent); color: var(--accent); }
+.topbar-tab:focus-visible, .topbar-me:focus-visible, .topbar-gear:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* desktop rail: grouped by section */
+.rail-group { display: grid; gap: 2px; margin-bottom: 14px; }
+.rail-h { display: flex; align-items: center; gap: 8px; padding: 0 12px 4px; font-size: .68rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+@media (min-width: 860px) { .rail nav { overflow-y: auto; } }
+
+/* quick add task */
+.qa-task { display: grid; gap: 14px; }
+
+/* sideways swipes change section (components/nav/useSectionSwipe): stop the browser turning an overscroll into history back/forward */
+html, body { overscroll-behavior-x: none; }

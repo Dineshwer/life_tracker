@@ -157,21 +157,23 @@ test('not linked: Together explains couple mode, no invite code anywhere', async
   await expect(page.getByText(/invite code/i)).toHaveCount(0);
 });
 
-test('settings: a tab switch hides the tab from the nav, Today and Settings are fixed', async ({ page }, info) => {
+test('settings: a page switch hides it from the nav, Today and Settings are fixed', async ({ page }, info) => {
   await open(page, '/settings');
   const nav = info.project.name === 'desktop' ? page.locator('.rail nav') : page.locator('.tabbar');
-  await expect(nav.getByRole('link', { name: 'Habits' })).toBeVisible();
-  const sw = page.getByRole('switch', { name: /^Habits/ });
+  const link = () => nav.getByRole('link', { name: /^Tasks/ });
+  await expect(link()).toBeVisible();
+  const sw = page.getByRole('switch', { name: /^Tasks/ });
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await expect(nav.getByRole('link', { name: 'Habits' })).toHaveCount(0);
+  await expect(link()).toHaveCount(0);
   const kv = (await readKey(page, STORE)).state.kv.find((k: Any) => k.id === 'ledger-tabs-hidden');
-  expect(JSON.parse(kv.value)).toEqual(['/habits']);
+  expect(JSON.parse(kv.value)).toEqual(['/tasks']);
   await expect(page.getByRole('switch', { name: /^Today/ })).toBeDisabled();
   await expect(page.getByRole('switch', { name: /^Settings/ })).toBeDisabled();
   await sw.click();
-  await expect(nav.getByRole('link', { name: 'Habits' })).toBeVisible();
+  await page.mouse.wheel(0, -5000); await page.waitForTimeout(300); // scrolling up brings the bar back
+  await expect(link()).toBeVisible();
 });
 
 test('settings: starter pack section lists packs (hidden when there are none) and applies one after confirming', async ({ page }) => {

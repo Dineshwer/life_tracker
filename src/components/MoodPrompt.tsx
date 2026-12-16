@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store';
 import { Button, Sheet } from './ui';
@@ -33,7 +33,7 @@ export default function MoodPrompt() {
       if (document.visibilityState !== 'visible') return;
       const d = today(); const sl = slotFor(new Date().getHours()) as MoodSlot; const k = `${d}:${sl}`;
       const logged = useStore.getState().moods.some((m) => m.date === d && m.slot === sl);
-      if (logged) return;
+      if (logged && !forced) return; // a long-press or a reminder opens it anyway (to change it)
       if (!forced && (readSkip() === k || navigator.webdriver)) return;
       setDate(d); setSlot(sl); setKey(k); setOpen(true);
     };
@@ -44,7 +44,9 @@ export default function MoodPrompt() {
   }, [loc.search]);
 
   // logged meanwhile (another device, or the Today card): close
-  useEffect(() => { if (open && moods.some((m) => `${m.date}:${m.slot}` === key)) setOpen(false); }, [moods, open, key]);
+  const opened = useRef<number>(0);
+  useEffect(() => { if (open) opened.current = moods.filter((m) => `${m.date}:${m.slot}` === key).length; }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && !opened.current && moods.some((m) => `${m.date}:${m.slot}` === key)) setOpen(false); }, [moods, open, key]);
 
   const clearParam = () => {
     const q = new URLSearchParams(loc.search);

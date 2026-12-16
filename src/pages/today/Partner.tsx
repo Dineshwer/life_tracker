@@ -95,7 +95,7 @@ export function PartnerCard({ date, style }: { date: ISODate; style?: CSSPropert
   );
 }
 
-function CheerSheet({ open, onClose, name, onSend }: { open: boolean; onClose: () => void; name: string; onSend: (t: string) => void }) {
+export function CheerSheet({ open, onClose, name, onSend }: { open: boolean; onClose: () => void; name: string; onSend: (t: string) => void }) {
   const [custom, setCustom] = useState('');
   return (
     <Sheet open={open} onClose={() => { setCustom(''); onClose(); }} title={`Cheer ${name}`}>

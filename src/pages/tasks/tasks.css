@@ -98,3 +98,13 @@
 .tk-composer .tk-kbd kbd { display: none; }
 @media (hover: hover) and (pointer: fine) { .tk-composer .tk-kbd kbd { display: inline-block; } }
 .tk-composer .tk-kbd span.tk-add-label { display: inline; }
+
+/* phones: the add box sits by the thumb, just above the bottom bar (and drops down when the bar hides) */
+@media (max-width: 859px) {
+  .tk-composer { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    margin: 0; z-index: 18; background: var(--surface); transition: bottom .22s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease); }
+  body[data-bar='hidden'] .tk-composer { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.tk-composer) .main { padding-bottom: calc(196px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.tk-composer) .toast-host { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 859px) and (prefers-reduced-motion: reduce) { .tk-composer { transition: none; } }

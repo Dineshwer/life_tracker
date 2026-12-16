@@ -5,6 +5,7 @@ import { useSyncInfo } from '../sync/api';
 import { Button, Field, Page, Sheet } from '../components/ui';
 import { toast } from '../components/Toast';
 import { ALWAYS, TAB_LIST, setHiddenTabs, useHiddenTabs } from '../lib/tabs';
+import { SECTIONS, setNavOrder, useNavOrder, type SectionId } from '../lib/nav';
 import { applyPack, listPacks, type StarterPack } from '../lib/starterPack';
 import ThemePicker from '../components/ThemePicker';
 import { MoodIcon, setMoodStyle, useMoodStyle, type MoodStyle } from '../components/MoodIcon';
@@ -42,6 +43,7 @@ export default function Settings() {
           <p className="set-note">Tapping "I'm up" within 15 minutes of this time earns full Discipline XP.</p>
         </section>
 
+        <BarOrderSection />
         <TabsSection />
         <MoodIconSection />
         <StarterPackSection />
@@ -59,7 +61,7 @@ function TabsSection() {
   const flip = (to: string) => setHiddenTabs(hidden.includes(to) ? hidden.filter((x) => x !== to) : [...hidden, to]);
   return (
     <section className="card set-card" aria-labelledby="set-tabs-h" style={{ ['--d' as string]: '90ms' }}>
-      <div className="set-head"><h2 className="display set-h" id="set-tabs-h">Tabs</h2><span className="set-count">{TAB_LIST.length - hidden.length} shown</span></div>
+      <div className="set-head"><h2 className="display set-h" id="set-tabs-h">Pages</h2><span className="set-count">{TAB_LIST.length - hidden.length} shown</span></div>
       <p className="set-note" style={{ marginTop: 0 }}>Hide the parts of Ledger you do not use. Nothing is deleted; turn a tab back on any time.</p>
       <ul className="set-tabs">
         {TAB_LIST.map((t) => {
@@ -157,6 +159,29 @@ function MoodIconSection() {
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** The bottom bar's order (also the order you swipe through). Per person, synced. */
+function BarOrderSection() {
+  const order = useNavOrder();
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= order.length) return; const n = [...order]; [n[i], n[j]] = [n[j], n[i]]; setNavOrder(n); };
+  const pages = (id: SectionId) => SECTIONS[id].pages.map((p) => p.label).join(', ');
+  return (
+    <section className="card set-card" aria-labelledby="set-bar-h" data-testid="bar-order">
+      <div className="set-head"><h2 className="display set-h" id="set-bar-h">Bottom bar</h2></div>
+      <p className="set-note" style={{ marginTop: 0 }}>The order of the five sections on the bar. Swiping sideways follows the same order. Hold a section on the bar for its quick action.</p>
+      <ol className="set-order">
+        {order.map((id, i) => (
+          <li key={id}>
+            <span className="set-order-n">{i + 1}</span>
+            <span className="set-order-l"><b>{SECTIONS[id].label}</b><small>{pages(id)}</small></span>
+            <button type="button" className="set-order-b" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${SECTIONS[id].label} up`}>↑</button>
+            <button type="button" className="set-order-b" onClick={() => move(i, 1)} disabled={i === order.length - 1} aria-label={`Move ${SECTIONS[id].label} down`}>↓</button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

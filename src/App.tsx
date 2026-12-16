@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { useStore } from './store';
 import { supabase } from './lib/supabase';
 import { startSync, stopSync } from './sync';
 import { startCouple, stopCouple } from './couple/sync';
 import { wireCoupleEffects } from './couple/hooks';
-import { useHiddenTabs } from './lib/tabs';
+import { BottomBar, QuickSheets, RailNav, TopBar, useQuickAction } from './components/nav/Nav';
+import { useSectionSwipe } from './components/nav/useSectionSwipe';
 import Auth from './Auth';
 import { DEFAULT_SKIN, loadSkinFonts } from './themes';
 import { setActiveSkin } from './lib/activeSkin';
@@ -17,8 +18,7 @@ import { applyCoupleDemo } from './couple/demo';
 const QS = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 if (!supabase && QS.get('demo')) applyDemo();
 if (!supabase && QS.get('couple')) applyCoupleDemo();
-import { IconBook, IconCharacter, IconGym, IconHabits, IconJournal, IconMore, IconMoon, IconPlay, IconRejection, IconRewards, IconSettings, IconSun, IconTasks, IconToday, IconTogether } from './components/icons';
-import { Sheet } from './components/ui';
+import { IconMoon, IconSun } from './components/icons';
 import Today from './pages/Today';
 import Habits from './pages/Habits';
 import Tasks from './pages/Tasks';
@@ -41,22 +41,7 @@ import { Toaster } from './components/Toast';
 import MoodPrompt from './components/MoodPrompt';
 import './styles/shell.css';
 
-const NAV = [
-  { to: '/today', label: 'Today', Icon: IconToday },
-  { to: '/habits', label: 'Habits', Icon: IconHabits },
-  { to: '/tasks', label: 'Tasks', Icon: IconTasks },
-  { to: '/rejections', label: 'Rejections', Icon: IconRejection },
-  { to: '/gym', label: 'Gym', Icon: IconGym },
-  { to: '/one', label: 'The one', Icon: IconHabits },
-  { to: '/together', label: 'Together', Icon: IconTogether },
-  { to: '/journal', label: 'Journal', Icon: IconJournal },
-  { to: '/books', label: 'Books', Icon: IconBook },
-  { to: '/entertainment', label: 'Entertainment', Icon: IconPlay },
-  { to: '/character', label: 'Character', Icon: IconCharacter },
-  { to: '/rewards', label: 'Rewards', Icon: IconRewards },
-  { to: '/settings', label: 'Settings', Icon: IconSettings },
-];
-const MOBILE = ['/today', '/habits', '/tasks', '/gym'];
+/* navigation: src/lib/nav.ts (sections) and src/components/nav (bottom bar, top bar, rail, swipe) */
 
 export default function App() {
   const storedTheme = useStore((s) => s.settings.theme);
@@ -66,20 +51,27 @@ export default function App() {
   const setTheme = useStore((s) => s.setTheme);
   const settle = useStore((s) => s.settle);
   // undefined = still checking, null = signed out
-  const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
-  useEffect(() => { setMoreOpen(false); }, [location.pathname]);
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [moreOpen]);
   // each route starts at the top (the page scrolls, not an inner container)
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
-  const onMore = !MOBILE.includes(location.pathname);
-  const hiddenTabs = useHiddenTabs();
-  const nav = NAV.filter((n) => !hiddenTabs.includes(n.to));
+  // the bottom bar hides while you scroll down and comes back when you scroll up (or change page)
+  const [barHidden, setBarHidden] = useState(false);
+  useEffect(() => { setBarHidden(false); }, [location.pathname]);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y > last + 8 && y > 80) setBarHidden(true);
+      else if (y < last - 8 || y < 40) setBarHidden(false);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => { document.body.dataset.bar = barHidden ? 'hidden' : 'shown'; }, [barHidden]);
+  const mainRef = useRef<HTMLElement>(null);
+  useSectionSwipe(mainRef);
+  const quick = useQuickAction();
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
 
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -121,17 +113,14 @@ export default function App() {
     <div className="shell">
       <aside className="rail">
         <div className="brand display">Ledger<span>.</span></div>
-        <nav>
-          {nav.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} onPointerEnter={() => warm(to)} onFocus={() => warm(to)} className={({ isActive }) => `rail-link${isActive ? ' on' : ''}`}><Icon size={18} />{label}</NavLink>
-          ))}
-        </nav>
+        <RailNav warm={warm} />
         <button className="theme-toggle" onClick={() => setTheme(storedTheme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">
           {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}<span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
         </button>
       </aside>
-      <main className="main">
-          <SyncBanner />
+      <main className="main" ref={mainRef}>
+        <SyncBanner />
+        <TopBar />
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/today" element={<Today />} />
@@ -152,20 +141,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>
-      <nav className="tabbar">
-        {nav.filter((n) => MOBILE.includes(n.to)).map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `tab${isActive ? ' on' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>
-        ))}
-        <button className={`tab${onMore || moreOpen ? ' on' : ''}`} onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><IconMore size={20} /><span>More</span></button>
-      </nav>
-      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <nav className="more-list">
-          {nav.filter((n) => !MOBILE.includes(n.to)).map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} onPointerDown={() => warm(to)} onFocus={() => warm(to)} className={({ isActive }) => `more-link${isActive ? ' on' : ''}`}><Icon size={20} /><span>{label}</span></NavLink>
-          ))}
-          <button className="more-link" onClick={() => setTheme(storedTheme === 'dark' ? 'light' : 'dark')}>{storedTheme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}<span>{storedTheme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
-        </nav>
-      </Sheet>
+      <BottomBar hidden={barHidden} onQuick={quick.run} />
+      <QuickSheets open={quick.open} close={quick.close} />
       <MoodPrompt />
       <Toaster />
     </div>

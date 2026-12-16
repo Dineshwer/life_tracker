@@ -20,6 +20,12 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#0b0f0d',
         theme_color: '#0b0f0d',
+        // long-press the app icon (Android): jump straight in
+        shortcuts: [
+          { name: 'Log mood', short_name: 'Mood', url: '/today?checkin=1', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Tasks', short_name: 'Tasks', url: '/tasks', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Gym', short_name: 'Gym', url: '/gym', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] },
+        ],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

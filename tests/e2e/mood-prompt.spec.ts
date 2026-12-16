@@ -17,14 +17,17 @@ test('opens for the current slot, picking a level logs it, closes and clears ?ch
   await expect(page).not.toHaveURL(/checkin/);
 });
 
-test('not shown when this slot is already logged, and never without ?checkin in automation', async ({ page }) => {
+test('opens by itself only when the slot is not logged; ?checkin=1 opens it to change it', async ({ page }) => {
   await open(page, '');
   await page.waitForTimeout(2000);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByTestId('mood-checkin').getByRole('button', { name: 'Okay' }).click();
-  await open(page);
-  await page.waitForTimeout(1000);
+  await open(page, '?demo=1');
+  await page.waitForTimeout(2000);
   await expect(page.getByTestId('mood-prompt')).toHaveCount(0);
+  // a long-press or a reminder (?checkin=1) opens it anyway, to change it
+  await open(page);
+  await expect(page.getByTestId('mood-prompt')).toBeVisible();
 });
 
 test('"Not now" closes it and remembers the slot on this device', async ({ page }) => {
