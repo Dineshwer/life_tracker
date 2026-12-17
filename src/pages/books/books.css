@@ -1,8 +1,13 @@
-.bk-tabs { display: none; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-pill); width: fit-content; margin-bottom: 16px; }
+.bk-tabs { position: relative; display: none; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-pill); width: fit-content; margin-bottom: 16px; }
 .bk-tabs button { background: transparent; border: 0; font: inherit; font-size: .85rem; padding: 7px 18px; border-radius: var(--r-pill); color: var(--muted); cursor: pointer; }
-.bk-tabs button.on { background: var(--btn-bg); color: var(--btn-ink); }
+.bk-tabs button.on { background: transparent; color: var(--btn-ink); }
+.bk-tabs button { position: relative; z-index: 1; }
+.bk-tabs .mo-thumb { position: absolute; left: 0; top: 0; width: var(--thumb-w, 0); height: var(--thumb-h, 0); opacity: var(--thumb-o, 0); transform: translate3d(var(--thumb-x, 0), var(--thumb-y, 0), 0); border-radius: var(--r-pill); background: var(--btn-bg); transition: transform var(--d-slow) var(--ios), width var(--d-slow) var(--ios), opacity var(--d-fast) ease; pointer-events: none; }
 .bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
-.bk-shelf { padding: 20px; }
+.bk-shelf { padding: 20px; position: relative; }
+.bk-count b { font-variant-numeric: tabular-nums; }
+.bk-item.flip-exit { animation: en-fold var(--d-mid) var(--ios) forwards; overflow: hidden; pointer-events: none; }
+@keyframes en-fold { 0% { opacity: 1; max-height: 300px; } 45% { opacity: 0; transform: scale(.97); max-height: 300px; } 100% { opacity: 0; transform: scale(.97); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; border-width: 0; } }
 .bk-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
 .bk-name { font-size: 1.6rem; line-height: 1.1; margin: 0; }
 .bk-blurb { color: var(--muted); font-size: .84rem; margin: 4px 0 0; }
@@ -20,7 +25,7 @@
 .bk-empty { color: var(--muted); font-size: .86rem; margin: 6px 0 12px; }
 .is-done .bk-title { opacity: .85; }
 .bk-stars { display: flex; }
-.bk-stars button { background: none; border: 0; padding: 0 1px; font-size: 1.05rem; color: var(--line-strong); cursor: pointer; }
+.bk-stars button { background: none; border: 0; padding: 0 1px; font-size: 1.05rem; color: var(--line-strong); cursor: pointer; transition: color var(--d-mid) var(--ios); }
 .bk-stars button.on { color: var(--accent-2); }
 .is-done { grid-template-columns: minmax(0, 1fr) auto auto; }
 @media (max-width: 900px) {

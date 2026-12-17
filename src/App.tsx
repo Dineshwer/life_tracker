@@ -8,7 +8,8 @@ import { startCouple, stopCouple } from './couple/sync';
 import { wireCoupleEffects } from './couple/hooks';
 import { BottomBar, QuickSheets, RailNav, TopBar, useQuickAction } from './components/nav/Nav';
 import { useSectionSwipe } from './components/nav/useSectionSwipe';
-import { useMorphLinks, usePageEnter, useZoomStyle } from './lib/motion';
+import { useMorphLinks } from './lib/motion';
+import { Stage } from './components/nav/Stage';
 import Auth from './Auth';
 import { DEFAULT_SKIN, loadSkinFonts } from './themes';
 import { setActiveSkin } from './lib/activeSkin';
@@ -55,8 +56,7 @@ export default function App() {
   const settle = useStore((s) => s.settle);
   // undefined = still checking, null = signed out
   const location = useLocation();
-  // each route starts at the top (the page scrolls, not an inner container)
-  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+  // each route starts at the top: done by <Stage> before the new page is painted
   // the bottom bar hides while you scroll down and comes back when you scroll up (or change page)
   const [barHidden, setBarHidden] = useState(false);
   useEffect(() => { setBarHidden(false); }, [location.pathname]);
@@ -74,11 +74,10 @@ export default function App() {
   useEffect(() => { document.body.dataset.bar = barHidden ? 'hidden' : 'shown'; }, [barHidden]);
   // a state ref, not useRef: <main> only appears after sign-in, and the swipe must attach when it does
   const [mainEl, setMainEl] = useState<HTMLElement | null>(null);
-  useSectionSwipe(mainEl);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
+  useSectionSwipe(mainEl, stageEl);
   const quick = useQuickAction();
   useMorphLinks();
-  const page = usePageEnter();
-  const zoomStyle = useZoomStyle(page.enter, page.key);
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
 
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -128,8 +127,8 @@ export default function App() {
       <main className="main" ref={setMainEl}>
         <SyncBanner />
         <TopBar />
-        <div className="route" key={page.key} data-enter={page.enter} style={zoomStyle}>
-        <Routes>
+        <Stage stageRef={setStageEl} render={(loc) => (
+        <Routes location={loc}>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/today" element={<Today />} />
           <Route path="/habits" element={<Habits />} />
@@ -148,7 +147,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
-        </div>
+        )} />
       </main>
       <BottomBar hidden={barHidden} onQuick={quick.run} />
       <QuickSheets open={quick.open} close={quick.close} />

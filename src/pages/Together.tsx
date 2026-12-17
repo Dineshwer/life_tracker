@@ -18,6 +18,7 @@ import { Badges, YearInReview } from './together/LookBack';
 import Archive from './together/Archive';
 import './together/together.css';
 import { PartnerSection } from '../components/couple/PartnerSection';
+import { Swap } from '../components/motion';
 
 function NotLinked() {
   return (
@@ -41,15 +42,16 @@ export default function Together() {
   const t = today();
   const c: Ctx | null = useMemo(() => (d && status?.partner_id ? { meId: owner ?? d.me.id, partnerId: status.partner_id, partnerName: d.partner.name, t, d, ...writers() } : null), [d, status, owner, t]);
 
+  // linking, unlinking or archiving swaps the whole page: cross-fade it instead of cutting
   if (status?.archive) {
-    return <Page title="Together" kicker="Shared history"><Archive status={status} owner={owner} /></Page>;
+    return <Page title="Together" kicker="Shared history"><Swap k="archive"><Archive status={status} owner={owner} /></Swap></Page>;
   }
   if (!c) {
-    return <Page title="Together" kicker="Couple mode"><NotLinked /></Page>;
+    return <Page title="Together" kicker="Couple mode"><Swap k="unlinked"><NotLinked /></Swap></Page>;
   }
   return (
     <Page title="Together" kicker={`Linked since ${new Date(`${c.d.since}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`}>
-      <div className="tg">
+      <Swap k="linked" className="tg">
         <Hero c={c} />
         <div className="tg-cols">
           <div className="tg-main">
@@ -69,7 +71,7 @@ export default function Together() {
             <PartnerSection />
           </div>
         </div>
-      </div>
+      </Swap>
     </Page>
   );
 }

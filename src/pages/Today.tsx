@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { Button, Ring, SectionHeader, Sheet } from '../components/ui';
@@ -16,7 +16,8 @@ import { SKILLS, SKILL_HABIT, skillKey, skillState, type SkillId } from '../lib/
 import { CheersBanner, CoupleTiles, EveningNudge } from './today/Partner';
 import { MoodCheckIn } from './today/Mood';
 import { usePartner } from '../couple/hooks';
-import { useCountUp } from '../lib/motion';
+import { pop, useAfterFirstFrame, useCountUp, useFlip } from '../lib/motion';
+import { Num, Swap } from '../components/motion';
 import './today/today.css';
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -103,6 +104,13 @@ export default function Today() {
   const R = 34, C = 2 * Math.PI * R;
   let n = 0;
   const rise = () => ({ ['--i' as string]: n++ });
+  const drawn = useAfterFirstFrame(); // the progress ring draws in from empty once the page is on screen
+  const habitsRef = useRef<HTMLUListElement>(null); const tasksRef = useRef<HTMLUListElement>(null);
+  useFlip(habitsRef, due.map((x) => x.h.id).join());
+  useFlip(tasksRef, todays.map((t) => t.id).join());
+  const wakeRef = useRef<HTMLSpanElement>(null);
+  const hadWake = useRef(!!wakeLog);
+  useEffect(() => { if (wakeLog && !hadWake.current) pop(wakeRef.current, 1.08); hadWake.current = !!wakeLog; }, [wakeLog]);
   const linked = !!usePartner();
   const nudge = hr >= 21 && habits.some((h) => !h.archived) && !logs.some((l) => l.date === d);
 
@@ -110,31 +118,33 @@ export default function Today() {
     <div className="today">
       <CheersBanner />
       <EveningNudge show={nudge} />
-      <section className="card hero">
+      <section className="card hero enter" style={rise()}>
         <div className="hero-text">
           <div className="t-greet">{greet}, {settings.name}.</div>
           <h1 className="display t-date"><em>{weekday}</em><span>{dateRest}</span></h1>
           <div className="t-skill-line" data-testid="skill-of-day">
             <span className="label">Skill of the day{sk.done ? ' · done' : ''}</span>
             <span>{skill.line}</span>
-            {!sk.locked && !swapOpen && <span className="t-skill-swap"><button type="button" onClick={() => setSwapOpen(true)}>Change</button></span>}
-            {!sk.locked && swapOpen && (
-              <span className="t-skill-swap">
-                {sk.swapped ? <button type="button" onClick={() => pickSkill(sk.expected)}>Back to {SKILLS[sk.expected].title}</button>
+            {!sk.locked && (
+              <Swap k={swapOpen ? 'open' : 'closed'} as="span" className="t-skill-swap">
+                {!swapOpen ? <button type="button" onClick={() => setSwapOpen(true)}>Change</button>
+                  : sk.swapped ? <button type="button" onClick={() => pickSkill(sk.expected)}>Back to {SKILLS[sk.expected].title}</button>
                   : (['cyber', 'draw', 'photo'] as SkillId[]).filter((x) => x !== sk.today).map((x) => <button type="button" key={x} onClick={() => { pickSkill(x); setSwapOpen(false); }}>Swap to {SKILLS[x].title}</button>)}
-              </span>
+              </Swap>
             )}
             {sk.lockReason === 'skipped' && <span className="t-skill-note">Skipped last time, so no swap today.</span>}
           </div>
           <div className="wake">
+            <Swap k={wakeLog ? 'done' : 'up'} className="wake-swap">
             {wakeLog ? (
               <div className="wake-done">
-                <button type="button" className="wake-fix" onClick={() => setWakeOpen(true)} aria-label={`Woke at ${fmtTime(wakeLog.time)}. Change the time`}><span className="display">{fmtTime(wakeLog.time)}</span></button>
+                <button type="button" className="wake-fix" onClick={() => setWakeOpen(true)} aria-label={`Woke at ${fmtTime(wakeLog.time)}. Change the time`}><span className="display" ref={wakeRef}>{fmtTime(wakeLog.time)}</span></button>
                 <span className={`label ${onTime ? 'wake-ok' : 'wake-late'}`}>{onTime ? 'Up on time' : `Up ${fmtLate(late)} late`}</span>
               </div>
             ) : (
               <button className="btn btn-solid wake-btn" onClick={onUp}><span className="display">I'm up</span><span className="wake-tap">+{wakeXP(nowHHMM())} XP</span></button>
             )}
+            </Swap>
             <div className="wake-note">Target {fmtTime(target)}{wakeLog ? ' · tap the time to correct it' : ' · logged with the time you tap'}</div>
           </div>
         </div>
@@ -144,11 +154,11 @@ export default function Today() {
           <div className="prog" aria-hidden="true">
             <svg viewBox="0 0 80 80" width="76" height="76">
               <circle cx="40" cy="40" r={R} className="prog-track" />
-              <circle cx="40" cy="40" r={R} className="prog-fill" strokeDasharray={C} strokeDashoffset={C * (1 - dayPct)} transform="rotate(-90 40 40)" />
+              <circle cx="40" cy="40" r={R} className="prog-fill" strokeDasharray={C} strokeDashoffset={drawn ? C * (1 - dayPct) : C} transform="rotate(-90 40 40)" />
             </svg>
-            <span className="display prog-n">{habitsDone}<small>/{due.length}</small></span>
+            <span className="display prog-n"><Num value={habitsDone} /><small>/{due.length}</small></span>
           </div>
-          <div><div className="label">Habits done</div><div className="cap-sub">{due.length ? `${Math.round(dayPct * 100)}% of today's due · see list` : 'Nothing due today'}</div></div>
+          <div><div className="label">Habits done</div><div className="cap-sub tabular">{due.length ? `${Math.round(dayPct * 100)}% of today's due · see list` : 'Nothing due today'}</div></div>
           </button>
           <div className="hero-sep" />
           <button type="button" className="hero-hab hero-xp" onClick={() => setStatsOpen(true)} aria-label={`XP today ${todayXP}. Open your stats`} data-testid="xp-today">
@@ -161,9 +171,9 @@ export default function Today() {
         <div>
           <div id="habits-due" className="t-anchor" /><SectionHeader label="Habits due" right={due.length ? `${habitsDone} of ${due.length}` : undefined} />
           {due.length === 0 ? <p className="t-empty">Nothing is due. Rest is part of the plan.</p> : (
-            <ul className="hl card rise" style={rise()}>
+            <ul className="hl card enter" style={rise()} ref={habitsRef}>
               {due.map(({ h, level, week }) => (
-                <li key={h.id} className={level === 'full' ? 'is-done' : ''} style={{ ['--c' as string]: statVar(h.stat) }}>
+                <li key={h.id} data-flip={h.id} className={level === 'full' ? 'is-done' : ''} style={{ ['--c' as string]: statVar(h.stat) }}>
                   <RingTap state={level} label={`Log ${h.name}`} color={statVar(h.stat)}
                     onFull={() => logHabitUndoable(h.id, d, 'full')} onMin={() => logHabitUndoable(h.id, d, 'min')} onClear={() => logHabitUndoable(h.id, d, null)} />
                   <div className="hl-main">
@@ -173,7 +183,8 @@ export default function Today() {
                       {level !== 'min' && h.cadence.type === 'weekly' && week !== undefined && h.minimum ? ` · min: ${h.minimum}` : ''}
                     </div>
                   </div>
-                  {level === 'none' && <button className="minbtn" onClick={() => logHabitUndoable(h.id, d, 'min')}>min</button>}
+                  {/* stays in place when logged (fades out) so the +XP chip and the name never jump sideways */}
+                  <button className={`minbtn${level === 'none' ? '' : ' gone'}`} onClick={() => logHabitUndoable(h.id, d, 'min')} tabIndex={level === 'none' ? undefined : -1} aria-hidden={level !== 'none' || undefined}>min</button>
                   <span className="t-chip mono">+{h.xp}</span>
                 </li>
               ))}
@@ -184,15 +195,15 @@ export default function Today() {
 
           <SectionHeader label="Tasks" right={todays.length ? `${todays.filter((t) => t.done).length} of ${todays.length}` : undefined} />
           {todays.length === 0 ? <p className="t-empty">No tasks for today. Add one from Tasks when something matters.</p> : (
-            <ul className="hl card rise" style={rise()}>
+            <ul className="hl card enter" style={rise()} ref={tasksRef}>
               {todays.map((t) => {
                 const subs = tasks.filter((x) => x.parentId === t.id);
                 return (
-                  <li key={t.id} className={t.done ? 'is-done' : ''} style={{ ['--c' as string]: statVar(t.stat) }}>
+                  <li key={t.id} data-flip={t.id} className={t.done ? 'is-done' : ''} style={{ ['--c' as string]: statVar(t.stat) }}>
                     <Ring state={t.done ? 'full' : 'none'} color={statVar(t.stat)} label={`Toggle ${t.title}`} onClick={() => toggleTaskUndoable(t.id)} />
                     <div className="hl-main">
                       <div className={`hl-name${t.done ? ' done' : ''}`}><i className="sdot" />{t.title}</div>
-                      <div className="hl-sub">{t.context}{subs.length ? ` · ${subs.filter((x) => x.done).length} of ${subs.length} subtasks` : ''}</div>
+                      <div className="hl-sub tabular">{t.context}{subs.length ? ` · ${subs.filter((x) => x.done).length} of ${subs.length} subtasks` : ''}</div>
                     </div>
                     <span className="t-chip mono">+{[0, 10, 20, 40][t.effort]}</span>
                   </li>
@@ -207,7 +218,7 @@ export default function Today() {
 
         <aside className="t-rail">
           <SectionHeader label="The 1,000" />
-          <Link to="/rejections" className="card rail-block rise rj-widget" style={rise()} aria-label="Open the rejections tracker">
+          <Link to="/rejections" className="card rail-block enter rj-widget" style={rise()} aria-label="Open the rejections tracker">
             <div className="rj-w-top"><span className="xp-big display">{rejTotal}</span><span className="rj-w-of">/ {REJECTION_GOAL.toLocaleString()}</span></div>
             <RejectionMeter total={rejTotal} compact />
             <div className="hl-sub" style={{ marginTop: 12 }}>{rejToday > 0 ? `${rejToday} logged today. Keep going.` : 'None logged today. Log one →'}</div>

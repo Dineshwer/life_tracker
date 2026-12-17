@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { useCouple } from '../../couple/store';
 import { usePartner } from '../../couple/hooks';
 import { unlinkCouple } from '../../couple/sync';
+import { Collapse } from '../motion';
 import './partner-section.css';
 
 /* Together > Couple settings: who you are linked with, since when, and unlink. Accounts are linked by the owner directly in the
@@ -35,7 +36,7 @@ export function PartnerSection() {
           <div className="ps-sheet">
             <p>Sharing stops at once: you no longer see each other's habits, streak, mood or anything else, and the duo streak ends.</p>
             <p>The shared things you made together (cheers, rewards, notes, challenges) stay readable to both of you as an archive. Your own data is not touched.</p>
-            {err && <p className="ps-err" role="alert">{err}</p>}
+            <Collapse open={!!err}><p className="ps-err" role="alert">{err}</p></Collapse>
             <div className="set-actions">
               <Button disabled={busy} onClick={async () => {
                 setBusy(true); setErr(null);

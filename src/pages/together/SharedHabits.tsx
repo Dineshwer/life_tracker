@@ -9,6 +9,8 @@ import { toast } from '../../components/Toast';
 import { Section, Who } from './common';
 import { first, newId, type Ctx } from './util';
 import type { Row } from './stats';
+import { Swap } from '../../components/motion';
+import { haptic } from '../../lib/haptic';
 
 function HabitForm({ c, h, onClose }: { c: Ctx; h: Row<SharedHabit> | null; onClose: () => void }) {
   const [name, setName] = useState(h?.data.name ?? '');
@@ -55,6 +57,7 @@ export default function SharedHabits({ c }: { c: Ctx }) {
     if (did(h.id, c.meId)) { c.del('habitLogs', id); toast(`${h.data.name}: unticked`); return; }
     const log: SharedHabitLog = { habitId: h.id, date: c.t, user: c.meId };
     c.put('habitLogs', id, log);
+    if (did(h.id, c.partnerId)) haptic('done'); // done together: a key moment
     toast(did(h.id, c.partnerId) ? `${h.data.name}: done together, counts double` : `${h.data.name}: done. Counts double once ${pn} does it too`, { undo: () => c.del('habitLogs', id) });
   };
   return (
@@ -69,7 +72,7 @@ export default function SharedHabits({ c }: { c: Ctx }) {
                   <Ring state={mine ? 'full' : 'none'} onClick={() => tick(h)} label={`${h.data.name}: ${mine ? 'untick' : 'tick for today'}`} color={`var(--${h.data.stat})`} />
                   <div className="tg-hrow-main">
                     <button type="button" className="tg-hrow-name" onClick={() => setEdit(h)}>{h.data.name}</button>
-                    <span className="tg-hrow-sub">{mine && theirs ? <b className="tg-double">Both done today, counts double</b> : `${h.data.xp} XP, counts double when you both do it`}</span>
+                    <Swap as="span" k={mine && theirs ? 'both' : 'one'} className="tg-hrow-sub">{mine && theirs ? <b className="tg-double">Both done today, counts double</b> : `${h.data.xp} XP, counts double when you both do it`}</Swap>
                   </div>
                   <div className="tg-whos"><Who name="You" on={mine} you /><Who name={pn} on={theirs} /></div>
                 </li>

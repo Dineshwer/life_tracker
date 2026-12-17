@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, uid } from '../../store';
 import { today, fmtLong } from '../../lib/dates';
@@ -16,6 +16,10 @@ import { computePRs, exerciseNames, fmtSet, isRehabPlan, lastSession, norm, num,
 import { MOBILITY, SKILLS, routineForB, scaleForWeek } from './program';
 import { agoText, analyse, dayDiff, type Analysis, type PlanKey } from './rotation';
 import { planStartDate, useGymLog, useGymPick } from './useGymState';
+import { Collapse, Num, Swap } from '../../components/motion';
+import { haptic } from '../../lib/haptic';
+import { reduceMotion } from '../../lib/motion';
+import { advance, popId } from './anim';
 import './log.css';
 
 const volumeOf = (w?: Workout) => (w ? w.sets.reduce((a, s) => a + (s.unit === 'kg' ? s.weight * s.reps : 0), 0) : 0);
@@ -68,7 +72,10 @@ export default function LogTab({ plan, setPlan, mode, otherIds, onGoPlan }: { pl
   const started = (stored?.sets.length ?? 0) > 0;
   const choose = (id: string) => {
     if (started && id !== session.id) return;
-    setPick(id === an.next && !started ? null : id); setPickerOpen(false);
+    const next = id === an.next && !started ? null : id;
+    setPickerOpen(false);
+    // the picker folds away first, then the session cross-fades to the new one
+    if (reduceMotion()) setPick(next); else window.setTimeout(() => setPick(next), 160);
   };
   const recordSession = () => { if (session) record({ date, plan: mode, session: session.id, kind: session.kind === 'free' ? 'free' : 'full' }); };
   const takeOff = (kind: 'off' | 'cant') => {
@@ -83,12 +90,14 @@ export default function LogTab({ plan, setPlan, mode, otherIds, onGoPlan }: { pl
     <div className="gym-stack">
       <RotationBar an={an} cycle={cycle} session={session} mode={mode} started={started} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen}
         onChoose={choose} onOff={() => takeOff('off')} onCant={() => takeOff('cant')} freeSession={plan.sessions.find((s) => s.kind === 'free')} onGoPlan={onGoPlan} />
+      <Swap k={offActive ? 'off' : `${mode}:${session.id}`} className="gym-stack">
       {offActive
         ? <MinimalDay rehab={mode === 'A' && isRehabPlan(plan)} kind={an.offToday!.kind} onUndo={() => clear(mode, date, ['off', 'cant'])} nextName={cycle.find((s) => s.id === an.next)?.name} />
         : <Day key={`${mode}:${session.id}`} workout={workout} todays={session} finished={finished} plan={plan} setPlan={setPlan} mode={mode} scale={scale}
             onFinish={() => { recordSession(); logHabit('gym', date, 'full'); }} onReopen={() => logHabit('gym', date, null)}
             onRecord={recordSession} addXP={addXP} upsert={upsert} past={past} names={exerciseNames(workouts)} />}
       {offActive && <History past={past} />}
+      </Swap>
     </div>
   );
 }
@@ -104,19 +113,19 @@ function RotationBar({ an, cycle, session, mode, started, pickerOpen, setPickerO
   const picked = session.id !== an.next;
   const last = [...an.statuses].filter((s) => s.last).sort((a, b) => a.daysSince - b.daysSince)[0];
   return (
-    <section className="card rot gym-rise">
+    <section className="card rot enter">
       <div className="rot-top">
         <div>
           <div className="label">Plan {mode} · {an.doneToday ? "today's session" : 'up next'}</div>
           <h2 className="display rot-name">{an.doneToday ? cycle.find((s) => s.id === an.doneToday!.session)?.name ?? session.name : nextName}</h2>
           {an.doneToday && <div className="rot-sub">Next up: {nextName}</div>}
         </div>
-        <div className="rot-tally" title="Days with any training in the last 7 days"><span className="display">{an.trained7}</span><span className="label">of 7 days</span></div>
+        <div className="rot-tally" title="Days with any training in the last 7 days"><Num className="display" value={an.trained7} /><span className="label">of 7 days</span></div>
       </div>
 
-      {lockedS && <div className="rot-note rot-locked" role="status"><b>Overdue, locked in.</b> {lockedS.name} {lockedS.neverDone ? 'has not been done yet' : `was last done ${agoText(lockedS.daysSince)}`} ({lockedS.sessionsSince} sessions, limit {an.limits.sessions} sessions or {an.limits.days} days). Do it before anything else.</div>}
-      {an.mustTrain && !an.doneToday && <div className="rot-note" role="status"><b>Full session today.</b> Yesterday was your off day, so today has to be a real session.</div>}
-      {picked && !started && !an.doneToday && <div className="rot-note">You picked <b>{session.name}</b>. {nextName} stays next.</div>}
+      <Collapse open={!!lockedS}>{lockedS && <div className="rot-note rot-locked" role="status"><b>Overdue, locked in.</b> {lockedS.name} {lockedS.neverDone ? 'has not been done yet' : `was last done ${agoText(lockedS.daysSince)}`} ({lockedS.sessionsSince} sessions, limit {an.limits.sessions} sessions or {an.limits.days} days). Do it before anything else.</div>}</Collapse>
+      <Collapse open={an.mustTrain && !an.doneToday}><div className="rot-note" role="status"><b>Full session today.</b> Yesterday was your off day, so today has to be a real session.</div></Collapse>
+      <Collapse open={picked && !started && !an.doneToday}><div className="rot-note">You picked <b>{session.name}</b>. {nextName} stays next.</div></Collapse>
       {!an.locked && !an.doneToday && last && <div className="rot-sub">Last session: {last.name}, {agoText(last.daysSince)}</div>}
 
       <div className="rot-actions">
@@ -125,9 +134,9 @@ function RotationBar({ an, cycle, session, mode, started, pickerOpen, setPickerO
         {!an.doneToday && !an.offToday && <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onCant}>Can't today</button>}
         {onGoPlan && <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onGoPlan}>See the cycle</button>}
       </div>
-      {started && <div className="rot-sub">You've started {session.name}, so the pick is locked for today.</div>}
+      <Collapse open={started}><div className="rot-sub">You've started {session.name}, so the pick is locked for today.</div></Collapse>
 
-      {pickerOpen && (
+      <Collapse open={pickerOpen}>
         <ul className="rot-picker">
           {cycle.map((c) => {
             const st = an.statuses.find((x) => x.id === c.id)!;
@@ -138,13 +147,13 @@ function RotationBar({ an, cycle, session, mode, started, pickerOpen, setPickerO
                   <span className="rot-opt-main"><span className="rot-opt-name">{c.name}</span><span className="rot-opt-sub">{st.neverDone ? 'not done yet' : `last ${agoText(st.daysSince)} · ${st.sessionsSince} sessions ago`}</span></span>
                   <span className="rot-opt-tags">{c.id === an.next && <span className="rot-tag">{an.locked ? 'locked next' : 'up next'}</span>}{st.overdue && <span className="rot-tag warn">overdue</span>}{blocked && <span className="rot-tag">locked</span>}</span>
                 </button>
-                <div className="rot-meter" aria-hidden><i style={{ width: `${Math.min(100, st.pressure * 100)}%` }} className={st.overdue ? 'warn' : ''} /></div>
+                <div className="rot-meter" aria-hidden><i style={{ ['--p' as string]: Math.min(1, st.pressure) }} className={st.overdue ? 'warn' : ''} /></div>
               </li>
             );
           })}
           {freeSession && <li><button className={`rot-opt ${freeSession.id === session.id ? 'on' : ''}`} disabled={an.locked} onClick={() => onChoose(freeSession.id)}><span className="rot-opt-main"><span className="rot-opt-name">{freeSession.name}</span><span className="rot-opt-sub">outside the cycle, counts toward your 7-day tally only</span></span></button></li>}
         </ul>
-      )}
+      </Collapse>
     </section>
   );
 }
@@ -192,6 +201,9 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
   const [flash, setFlash] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null); // the set just logged settles in
+  const flashT = useRef<number>(); const freshT = useRef<number>();
+  useEffect(() => () => { window.clearTimeout(flashT.current); window.clearTimeout(freshT.current); }, []);
 
   const countOf = (q: QueueItem) => workout.sets.filter((s) => norm(s.exercise) === norm(q.name)).length;
   const isDone = (q: QueueItem) => (q.total ? repsOf(workout, q) >= q.total : countOf(q) >= q.sets);
@@ -213,27 +225,33 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
       saveWorkout({ queue: nextQ, sets: w.sets.map((s) => (norm(s.exercise) === norm(cur.name) ? { ...s, exercise: p.name as string } : s)) });
     } else setQueue(nextQ);
   };
-  const flashMsg = (m: string, ms = 3500) => { setFlash(m); window.setTimeout(() => setFlash(null), ms); };
+  const flashMsg = (m: string, ms = 3500) => { window.clearTimeout(flashT.current); setFlash(m); flashT.current = window.setTimeout(() => setFlash(null), ms); };
 
-  const awardPRs = (set: WorkoutSet) => {
+  /** Record XP for a new best. The "New record" celebration card says it (one message, not a flash + toast + card at once). */
+  const awardPRs = (set: WorkoutSet): boolean => {
     const st = useStore.getState();
     const types = computePRs(st.workouts).get(set.id);
-    if (!types) return;
+    if (!types) return false;
     for (const t of types) {
       const ref = `pr:${set.exercise}:${date}:${t}`;
       if (!st.xp.some((e) => e.ref === ref)) addXP({ date, stat: 'body', amount: 15, reason: `PR: ${set.exercise}`, ref });
     }
-    flashMsg(`New PR · ${set.exercise} · ${types.map((t) => PR_LABEL[t]).join(', ')}`);
+    return true;
   };
   const logSet = (q: QueueItem, reps: number, weight: number) => {
     const set: WorkoutSet = { id: uid(), exercise: q.name, reps, weight: q.unit === 'kg' ? weight : 0, unit: q.unit };
     const w = latest();
     upsert('workouts', { ...w, queue: w.queue ?? queue, sets: [...w.sets, set] });
-    awardPRs(set);
+    window.clearTimeout(freshT.current); setFresh(set.id); freshT.current = window.setTimeout(() => setFresh(null), 700);
+    const pr = awardPRs(set);
     onRecord(); // the first logged set counts today as a session in the rotation
-    // training counts for the Gym habit: the first set ticks the minimum (Finish workout makes it full)
-    if (useStore.getState().autoHabit('gym', date, 'min')) toast('Gym habit ticked: minimum. Finish the workout for full.', { undo: () => useStore.getState().logHabit('gym', date, null) });
-    if (q.total ? repsOf(w, q) + reps >= q.total : countOf(q) + 1 >= q.sets) setOpenId(undefined);
+    // training counts for the Gym habit: the first set ticks the minimum (Finish workout makes it full).
+    // When this set is also a record, the habit note waits until the record card has had its moment.
+    if (useStore.getState().autoHabit('gym', date, 'min')) {
+      const say = () => toast('Gym habit ticked: minimum. Finish the workout for full.', { undo: () => useStore.getState().logHabit('gym', date, null) });
+      if (pr) window.setTimeout(say, 2600); else say();
+    }
+    if (q.total ? repsOf(w, q) + reps >= q.total : countOf(q) + 1 >= q.sets) { popId(`dot:${q.id}`); haptic('done'); advance(setOpenId); }
   };
   /** After a set is edited or deleted: record XP for this day follows the sets that are still records (taken back, or given for a new record). */
   const reconcilePRs = () => {
@@ -269,7 +287,7 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
   const totalDone = queue.reduce((a, q) => a + (q.total ? Math.min(repsOf(workout, q), q.total) : 0), 0);
   return (
     <>
-      <section className="card gym-hero gym-rise">
+      <section className="card gym-hero enter" style={{ ['--i' as string]: 1 }}>
         <div className="gym-hero-top">
           <div className="label">{fmtLong(date)}{finished ? ' · finished' : ''}</div>
           {mobility ? null : finished
@@ -280,13 +298,13 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
         {todays.blurb && <p className="gym-muted">{mobility ? 'Open a drill, do it, tick it. Then log the one exercise below.' : todays.blurb}</p>}
         <div className="gym-hero-stats">
           {totalGoal > 0
-            ? <div><div className="display gym-big-num">{totalDone}<span className="gym-big-u">/{totalGoal}</span></div><div className="label">Reps{queue[0]?.minutes ? ` · ${queue[0].minutes} min` : ''}</div></div>
-            : <div><div className="display gym-big-num">{doneN}<span className="gym-big-u">/{queue.length}</span></div><div className="label">Exercises</div></div>}
-          <div><div className="display gym-big-num">{workout.sets.length}</div><div className="label">Sets</div></div>
-          <div><div className="display gym-big-num">{fmtVol(vol)}<span className="gym-big-u">kg</span></div><div className="label">Volume</div></div>
+            ? <div><div className="display gym-big-num"><Num value={totalDone} /><span className="gym-big-u">/{totalGoal}</span></div><div className="label">Reps{queue[0]?.minutes ? ` · ${queue[0].minutes} min` : ''}</div></div>
+            : <div><div className="display gym-big-num"><Num value={doneN} /><span className="gym-big-u">/{queue.length}</span></div><div className="label">Exercises</div></div>}
+          <div><div className="display gym-big-num"><Num value={workout.sets.length} /></div><div className="label">Sets</div></div>
+          <div><div className="display gym-big-num"><Num value={vol} format={fmtVol} /><span className="gym-big-u">kg</span></div><div className="label">Volume</div></div>
         </div>
       </section>
-      {flash && <div className="gym-flash lg-flash" role="status">{flash}</div>}
+      <Collapse open={!!flash}><div className="gym-flash lg-flash" role="status">{flash}</div></Collapse>
 
       {mobility && <DrillRows routine={MOBILITY.find((m) => m.id === (todays.routine ?? (todays.name.includes('shoulders') ? 'sun' : 'wed'))) ?? MOBILITY[0]} openId={mobOpenArg} setOpenId={setOpenId} onProgress={(d, t) => { if (d * 2 >= t) onRecord(); }} />}
 
@@ -300,17 +318,17 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
             return (
               <li key={q.id} className={`acc-row ${done ? 'done' : ''} ${q.skipped ? 'skipped' : ''} ${open ? 'open' : ''}`}>
                 <button className="acc-h" aria-expanded={open} onClick={() => { if (q.skipped) patchItem(q.id, { skipped: false }); setOpenId(open ? null : q.id); }}>
-                  <span className="lg-dot" aria-hidden>{done ? '✓' : i + 1}</span>
+                  <span className="lg-dot" data-pop={`dot:${q.id}`} aria-hidden>{done ? '✓' : i + 1}</span>
                   <span className="acc-main"><span className="acc-name">{q.name}</span><span className="acc-sub mono">{q.skipped ? 'skipped' : rxOf(q)}</span></span>
                   <span className="acc-n mono">{progress}</span>
-                  <span className="acc-chev" aria-hidden>{open ? '−' : '+'}</span>
+                  <span className="acc-chev" aria-hidden>+</span>
                 </button>
-                {open && (q.total
+                <Collapse open={open}>{q.total
                   ? <TotalBody q={q} workout={workout} workouts={workouts} prs={prs} editing={editing === q.id} setEditing={(b) => setEditing(b ? q.id : null)}
-                      onLog={(r, w) => logSet(q, r, w)} onEditSet={editSet} onDelSet={delSet} onPatch={(p) => patchItem(q.id, p)} onRemove={() => removeItem(q.id)} />
+                      onLog={(r, w) => logSet(q, r, w)} onEditSet={editSet} onDelSet={delSet} onPatch={(p) => patchItem(q.id, p)} onRemove={() => removeItem(q.id)} fresh={fresh} />
                   : <ExerciseBody q={q} workout={workout} workouts={workouts} prs={prs} editing={editing === q.id} setEditing={(b) => setEditing(b ? q.id : null)}
                       onLog={(r, w) => logSet(q, r, w)} onEditSet={editSet} onDelSet={delSet} onPatch={(p) => patchItem(q.id, p)}
-                      onSkip={() => { patchItem(q.id, { skipped: true }); setOpenId(undefined); }} onRemove={() => removeItem(q.id)} />)}
+                      onSkip={() => { patchItem(q.id, { skipped: true }); advance(setOpenId); }} onRemove={() => removeItem(q.id)} fresh={fresh} />}</Collapse>
               </li>
             );
           })}
@@ -344,10 +362,10 @@ function Day({ workout, todays, finished, plan, setPlan, mode, scale, onFinish, 
 interface BodyProps {
   q: QueueItem; workout: Workout; workouts: Workout[]; prs: Map<string, string[]>; editing: boolean; setEditing: (b: boolean) => void;
   onLog: (reps: number, weight: number) => void; onEditSet: (id: string, reps: number, weight: number) => void; onDelSet: (id: string) => void;
-  onPatch: (p: Partial<QueueItem>) => void; onRemove: () => void;
+  onPatch: (p: Partial<QueueItem>) => void; onRemove: () => void; fresh?: string | null;
 }
 
-function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEditSet, onDelSet, onPatch, onSkip, onRemove }: BodyProps & { onSkip: () => void }) {
+function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEditSet, onDelSet, onPatch, onSkip, onRemove, fresh }: BodyProps & { onSkip: () => void }) {
   const mine = workout.sets.filter((s) => norm(s.exercise) === norm(q.name));
   const last = lastSession(workouts, q.name, workout.id);
   const lastWeight = mine.length ? mine[mine.length - 1].weight : last?.sets[last.sets.length - 1]?.weight ?? 0;
@@ -361,7 +379,7 @@ function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, o
       <ol className="lg-sets">
         {Array.from({ length: rows }, (_, i) => {
           const s = mine[i];
-          if (s) return <LoggedRow key={s.id} i={i} s={s} pr={prs.get(s.id)} onSave={(r, w) => onEditSet(s.id, r, w)} onDel={() => onDelSet(s.id)} />;
+          if (s) return <LoggedRow key={s.id} i={i} s={s} fresh={fresh === s.id} pr={prs.get(s.id)} onSave={(r, w) => onEditSet(s.id, r, w)} onDel={() => onDelSet(s.id)} />;
           if (i === mine.length) return <EntryRow key={`e${i}`} i={i} q={q} defReps={q.reps} defWeight={lastWeight} onLog={onLog} />;
           return <li key={`u${i}`} className="lg-set up"><span className="lg-n mono">{i + 1}</span><span className="lg-target mono">{q.reps}{q.unit === 'sec' ? 's' : ''}{q.unit === 'kg' ? ` × ${lastWeight ? num(lastWeight) : '—'} kg` : ''}</span></li>;
         })}
@@ -372,7 +390,7 @@ function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, o
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onSkip}>Skip</button>
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onRemove}>Remove from today</button>
       </div>
-      {editing && (
+      <Collapse open={editing}>
         <div className="lg-edit">
           <input className="gym-input" value={q.name} aria-label="Exercise name" onChange={(e) => onPatch({ name: e.target.value })} />
           <div className="lg-edit-row">
@@ -381,7 +399,7 @@ function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, o
             <select className="gym-select" value={q.unit} aria-label="Unit" onChange={(e) => onPatch({ unit: e.target.value as Unit })}>{(['kg', 'bw', 'sec'] as Unit[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</select>
           </div>
         </div>
-      )}
+      </Collapse>
 
       {q.demo && <div className="lg-demo"><div className="label">How to do it</div><DemoBody k={q.demo} /></div>}
     </div>
@@ -389,7 +407,7 @@ function ExerciseBody({ q, workout, workouts, prs, editing, setEditing, onLog, o
 }
 
 /** Plan B: reach a rep total within a time cap, in any number of sets. */
-function TotalBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEditSet, onDelSet, onPatch, onRemove }: BodyProps) {
+function TotalBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEditSet, onDelSet, onPatch, onRemove, fresh }: BodyProps) {
   const mine = workout.sets.filter((s) => norm(s.exercise) === norm(q.name));
   const done = mine.reduce((a, s) => a + s.reps, 0);
   const goal = q.total ?? 0;
@@ -400,15 +418,15 @@ function TotalBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEd
   return (
     <div className="acc-body">
       <div className="tot-head">
-        <div className="tot-num"><span className="display">{done}</span><span className="tot-of mono">/ {goal} reps</span></div>
+        <div className="tot-num"><Num className="display" value={done} /><span className="tot-of mono">/ {goal} reps</span></div>
         {q.minutes ? <Stopwatch minutes={q.minutes} /> : null}
       </div>
-      <div className="tot-bar" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={goal} aria-label="Reps done"><i style={{ width: `${Math.min(100, goal ? (done / goal) * 100 : 0)}%` }} /></div>
+      <div className="tot-bar" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={goal} aria-label="Reps done"><i style={{ ['--p' as string]: Math.min(1, goal ? done / goal : 0) }} /></div>
       {q.note && <p className="gym-muted lg-note">{q.note}</p>}
       {last && <div className="lg-last"><span className="label">Last · {shortDate(last.date)}</span> <span className="mono">{last.sets.reduce((a, s) => a + s.reps, 0)} reps in {last.sets.length} sets</span></div>}
 
       <ol className="lg-sets">
-        {mine.map((s, i) => <LoggedRow key={s.id} i={i} s={s} pr={prs.get(s.id)} onSave={(r, w) => onEditSet(s.id, r, w)} onDel={() => onDelSet(s.id)} />)}
+        {mine.map((s, i) => <LoggedRow key={s.id} i={i} s={s} fresh={fresh === s.id} pr={prs.get(s.id)} onSave={(r, w) => onEditSet(s.id, r, w)} onDel={() => onDelSet(s.id)} />)}
         <EntryRow key={`e${mine.length}`} i={mine.length} q={q} defReps={lastReps} defWeight={lastWeight} onLog={onLog} cta="Log set" />
       </ol>
 
@@ -416,7 +434,7 @@ function TotalBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEd
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => setEditing(!editing)}>{editing ? 'Done editing' : 'Edit'}</button>
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={onRemove}>Remove from today</button>
       </div>
-      {editing && (
+      <Collapse open={editing}>
         <div className="lg-edit">
           <input className="gym-input" value={q.name} aria-label="Exercise name" onChange={(e) => onPatch({ name: e.target.value })} />
           <div className="lg-edit-row">
@@ -425,17 +443,25 @@ function TotalBody({ q, workout, workouts, prs, editing, setEditing, onLog, onEd
             <select className="gym-select" value={q.unit} aria-label="Unit" onChange={(e) => onPatch({ unit: e.target.value as Unit })}>{(['kg', 'bw', 'sec'] as Unit[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}</select>
           </div>
         </div>
-      )}
+      </Collapse>
       {q.demo && <div className="lg-demo"><div className="label">How to do it</div><DemoBody k={q.demo} /></div>}
     </div>
   );
 }
 
+/** Counts down from the time cap. Reads the clock (not a tick count), so it never drifts; at zero it pulses and gives one buzz. */
 function Stopwatch({ minutes }: { minutes: number }) {
   const [t0, setT0] = useState<number | null>(null);
   const [now, setNow] = useState(0);
-  useEffect(() => { if (t0 === null) return; const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, [t0]);
+  const buzzed = useRef(false);
+  useEffect(() => {
+    if (t0 === null) return;
+    buzzed.current = false;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [t0]);
   const left = t0 === null ? minutes * 60 : Math.max(0, minutes * 60 - Math.floor((Math.max(now, t0) - t0) / 1000));
+  useEffect(() => { if (t0 !== null && left === 0 && !buzzed.current) { buzzed.current = true; haptic('done'); } }, [t0, left]);
   const mm = String(Math.floor(left / 60)).padStart(2, '0'); const ss = String(left % 60).padStart(2, '0');
   return (
     <div className="tot-timer">
@@ -450,19 +476,20 @@ function EntryRow({ i, q, defReps, defWeight, onLog, cta = 'Log' }: { i: number;
   const [weight, setWeight] = useState(defWeight ? String(defWeight) : '');
   const ok = Number(reps) > 0 && (q.unit !== 'kg' || weight !== '');
   const step = (v: string, d: number) => String(Math.max(0, Math.round(((Number(v) || 0) + d) * 100) / 100));
+  const bump = (which: 'w' | 'r') => popId(`${q.id}:${which}`, 1.08);
   return (
     <li className="lg-set now">
       <span className="lg-n mono">{i + 1}</span>
       <div className="lg-inputs">
-        {q.unit === 'kg' && <div className="lg-stepper"><button type="button" aria-label="Lighter" onClick={() => setWeight(step(weight, -2.5))}>−</button><input inputMode="decimal" value={weight} placeholder="0" aria-label="Weight in kg" onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ''))} /><button type="button" aria-label="Heavier" onClick={() => setWeight(step(weight, 2.5))}>+</button><span className="label">kg</span></div>}
-        <div className="lg-stepper"><button type="button" aria-label="Fewer" onClick={() => setReps(step(reps, q.unit === 'sec' ? -5 : -1))}>−</button><input inputMode="numeric" value={reps} aria-label={q.unit === 'sec' ? 'Seconds' : 'Reps'} onChange={(e) => setReps(e.target.value.replace(/[^0-9]/g, ''))} /><button type="button" aria-label="More" onClick={() => setReps(step(reps, q.unit === 'sec' ? 5 : 1))}>+</button><span className="label">{q.unit === 'sec' ? 'sec' : 'reps'}</span></div>
+        {q.unit === 'kg' && <div className="lg-stepper"><button type="button" aria-label="Lighter" onClick={() => { setWeight(step(weight, -2.5)); bump('w'); }}>−</button><input data-pop={`${q.id}:w`} inputMode="decimal" value={weight} placeholder="0" aria-label="Weight in kg" onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ''))} /><button type="button" aria-label="Heavier" onClick={() => { setWeight(step(weight, 2.5)); bump('w'); }}>+</button><span className="label">kg</span></div>}
+        <div className="lg-stepper"><button type="button" aria-label="Fewer" onClick={() => { setReps(step(reps, q.unit === 'sec' ? -5 : -1)); bump('r'); }}>−</button><input data-pop={`${q.id}:r`} inputMode="numeric" value={reps} aria-label={q.unit === 'sec' ? 'Seconds' : 'Reps'} onChange={(e) => setReps(e.target.value.replace(/[^0-9]/g, ''))} /><button type="button" aria-label="More" onClick={() => { setReps(step(reps, q.unit === 'sec' ? 5 : 1)); bump('r'); }}>+</button><span className="label">{q.unit === 'sec' ? 'sec' : 'reps'}</span></div>
       </div>
       <button className="gym-btn lg-log" disabled={!ok} onClick={() => onLog(Number(reps), Number(weight) || 0)}>{cta}</button>
     </li>
   );
 }
 
-function LoggedRow({ i, s, pr, onSave, onDel }: { i: number; s: WorkoutSet; pr?: string[]; onSave: (r: number, w: number) => void; onDel: () => void }) {
+function LoggedRow({ i, s, pr, fresh, onSave, onDel }: { i: number; s: WorkoutSet; pr?: string[]; fresh?: boolean; onSave: (r: number, w: number) => void; onDel: () => void }) {
   const [edit, setEdit] = useState(false);
   const [reps, setReps] = useState(String(s.reps)); const [weight, setWeight] = useState(String(s.weight || ''));
   useEffect(() => { setReps(String(s.reps)); setWeight(String(s.weight || '')); }, [s.reps, s.weight]);
@@ -477,7 +504,7 @@ function LoggedRow({ i, s, pr, onSave, onDel }: { i: number; s: WorkoutSet; pr?:
     </li>
   );
   return (
-    <li className="lg-set done">
+    <li className={`lg-set done${fresh ? ' fresh' : ''}`}>
       <span className="lg-n mono">{i + 1}</span>
       <button className="lg-logged" onClick={() => setEdit(true)} aria-label="Edit this set"><span className="mono">{fmtSet(s)}</span>{pr && <span className="gym-pr" title={pr.map((x) => PR_LABEL[x as keyof typeof PR_LABEL]).join(', ')}>PR</span>}</button>
       <button className="gym-x" aria-label="Delete set" onClick={onDel}><IconClose size={14} /></button>
@@ -497,7 +524,7 @@ function SkillAdd({ onAdd }: { onAdd: (name: string, sets: number, reps: number,
   return (
     <div className="lg-add">
       <div className="lg-skill-h"><div className="label lg-list-h">Skill practice (optional)</div><button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : 'Add a skill'}</button></div>
-      {open && (
+      <Collapse open={open}>
         <ul className="lg-skill-list">
           {SKILLS.map((sk) => {
             const step = sk.steps[Math.min(prog[sk.id] ?? 0, sk.steps.length - 1)];
@@ -510,7 +537,7 @@ function SkillAdd({ onAdd }: { onAdd: (name: string, sets: number, reps: number,
             );
           })}
         </ul>
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -537,7 +564,7 @@ function AddExercise({ names, manifest, onAdd }: { names: string[]; manifest: Re
 function History({ past }: { past: Workout[] }) {
   if (!past.length) return null;
   return (
-    <div className="gym-rise" style={{ ['--d' as string]: '180ms' }}>
+    <div className="enter" style={{ ['--i' as string]: 5 }}>
       <SectionHeader label="Recent sessions" />
       <ul className="gym-hist">
         {past.map((w) => (

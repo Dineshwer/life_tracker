@@ -1,10 +1,17 @@
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { toast } from '../components/Toast';
+import { Collapse, Num } from '../components/motion';
+import { DUR, pop, useCountUp, reduceMotion } from '../lib/motion';
+import type { Rejection, XPEvent } from '../types';
 import { useStore } from '../store';
 import { Button, Field, Page, SectionHeader } from '../components/ui';
 import RejectionMeter from './rejections/RejectionMeter';
 import { REJECTION_GOAL, REJECTION_XP } from '../lib/rejections';
 import { addDays, fmtLong, fromISO, today } from '../lib/dates';
 import './rejections/rejections.css';
+
+/** Run after a row's leave animation; at once when motion is reduced. */
+const after = (fn: () => void) => { if (reduceMotion()) fn(); else window.setTimeout(fn, DUR.mid); };
 
 const fmtShort = (iso: string) => fromISO(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
@@ -49,34 +56,54 @@ export default function Rejections() {
     e?.preventDefault();
     if (!what.trim()) { whatRef.current?.focus(); return; }
     const res = addRejection(what, { who, note });
+    setFresh(res.n); // the new row slides in at the top of the log
     setFlash({ text: `#${res.n} logged`, sub: res.milestone ? `${res.milestone} +${res.xp} XP` : `+${res.xp} XP`, k: Date.now() });
     setWhat(''); setWho(''); setNote('');
     whatRef.current?.focus();
   };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); };
 
-  const remove = (id: string, n: number) => { if (window.confirm(`Remove rejection #${n}? This also removes its XP.`)) removeRejection(id); };
+  // removing asks nothing: the row folds away and the toast offers Undo (which puts back the entry and exactly the XP it took)
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const [fresh, setFresh] = useState<number | null>(null);
+  const remove = (id: string, n: number) => {
+    setLeaving((l) => [...l, id]);
+    after(() => {
+      const before = useStore.getState();
+      const row = before.rejections.find((r) => r.id === id) as Rejection | undefined;
+      removeRejection(id);
+      setLeaving((l) => l.filter((x) => x !== id));
+      if (!row) return;
+      const after = new Set(useStore.getState().xp.map((e) => e.id));
+      const gone = before.xp.filter((e) => !after.has(e.id)) as XPEvent[];
+      toast(`Removed rejection #${n} and its XP`, { undo: () => { const up = useStore.getState().upsert; up('rejections', row); gone.forEach((e) => up('xp', e)); } });
+    });
+  };
+  // the big number counts and pops when it goes up
+  const big = useCountUp(total);
+  const bigRef = useRef<HTMLDivElement>(null); const lastTotal = useRef(total);
+  useEffect(() => { if (total > lastTotal.current) pop(bigRef.current, 1.08); lastTotal.current = total; }, [total]);
 
   return (
     <Page title="Rejections" kicker="The 1,000 challenge">
-      <section className="rj-hero card">
+      <section className="rj-hero card enter" style={{ ['--i' as string]: 0 }}>
         <div className="rj-total">
-          <div className="rj-big display">{total.toLocaleString()}</div>
+          <div className="rj-big display mo-num" ref={bigRef}>{big.toLocaleString()}</div>
           <div className="rj-of">of {REJECTION_GOAL.toLocaleString()}<span>{REJECTION_GOAL - total > 0 ? ` · ${(REJECTION_GOAL - total).toLocaleString()} to go` : ' · complete'}</span></div>
           <p className="rj-line display">Every no is a rep. Collect them.</p>
         </div>
         <RejectionMeter total={total} />
       </section>
 
-      <div className="rj-stats">
-        <div className="card rj-stat"><div className="label">Today</div><div className="display rj-stat-v">{todayCount}</div></div>
-        <div className="card rj-stat"><div className="label">Last 7 days</div><div className="display rj-stat-v">{weekCount}</div></div>
+      <div className="rj-stats enter" style={{ ['--i' as string]: 1 }}>
+        <div className="card rj-stat"><div className="label">Today</div><div className="display rj-stat-v"><Num value={todayCount} /></div></div>
+        <div className="card rj-stat"><div className="label">Last 7 days</div><div className="display rj-stat-v"><Num value={weekCount} /></div></div>
         <div className="card rj-stat"><div className="label">Pace</div><div className="display rj-stat-v">{stats.perDay ? stats.perDay.toFixed(1) : '0'}<small>/day</small></div></div>
         <div className="card rj-stat"><div className="label">On pace to finish</div><div className="rj-stat-eta">{stats.eta ? fmtLong(stats.eta).replace(/^\w+,\s*/, '') : total >= REJECTION_GOAL ? 'Done' : 'Log 5 to see'}</div></div>
       </div>
 
       <SectionHeader label="Log a rejection" right={`+${REJECTION_XP} XP each`} />
-      <form className="rj-composer card" onSubmit={submit}>
+      <form className="rj-composer card enter" style={{ ['--i' as string]: 2 }} onSubmit={submit}>
         <Field label="What did you do to get it?">
           <textarea ref={whatRef} rows={3} value={what} onChange={(e) => setWhat(e.target.value)} onKeyDown={onKey} placeholder="Asked the cafe owner for a free coffee with my business card…" />
         </Field>
@@ -95,7 +122,7 @@ export default function Rejections() {
       {total === 0 ? (
         <p className="rj-empty display">Nothing yet. The first one is the hardest, and it counts the same as the thousandth.</p>
       ) : (
-        <div className="rj-blocks">
+        <div className="rj-blocks enter" style={{ ['--i' as string]: 3 }}>
           {blocks.map(({ b, items }) => {
             const open = openBlocks[b] ?? b === currentBlock;
             const lo = b * 100 + 1; const hi = (b + 1) * 100;
@@ -106,12 +133,12 @@ export default function Rejections() {
                   <span className="display rj-block-title">Block {b + 1}</span>
                   <span className="rj-block-range mono">#{lo}–{hi}</span>
                   <span className={`rj-block-state${complete ? ' done' : ''}`}>{complete ? 'Complete' : `${items.length} / 100`}</span>
-                  <span className="rj-chevron" aria-hidden="true">{open ? '−' : '+'}</span>
+                  <span className={`rj-chevron${open ? ' open' : ''}`} aria-hidden="true">›</span>
                 </button>
-                {open && (
+                <Collapse open={open}>
                   <ul className="rj-list">
                     {items.map((r) => (
-                      <li key={r.id} className="rj-item">
+                      <li key={r.id} className={`rj-item${leaving.includes(r.id) ? ' flip-exit' : ''}${r.n === fresh ? ' rj-new' : ''}`}>
                         <span className="rj-n mono">#{r.n}</span>
                         <div className="rj-body">
                           <div className="rj-what">{r.what}</div>
@@ -122,7 +149,7 @@ export default function Rejections() {
                       </li>
                     ))}
                   </ul>
-                )}
+                </Collapse>
               </section>
             );
           })}

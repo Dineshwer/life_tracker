@@ -37,7 +37,8 @@ export default function ThemePicker() {
   const setTheme = useStore((s) => s.setTheme);
   const [preview, setPreview] = useState<Preview>('native');
 
-  useEffect(() => { loadAllSkinFonts(); }, []);
+  // every theme's fonts, for the previews: fetched once the page has slid in (font swaps re-lay the page out mid-slide otherwise)
+  useEffect(() => { const t = window.setTimeout(loadAllSkinFonts, 600); return () => window.clearTimeout(t); }, []);
 
   const modeFor = (s: Skin): Mode => (preview === 'native' ? s.nativeMode : preview);
 

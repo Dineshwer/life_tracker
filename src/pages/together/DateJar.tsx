@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Collapse } from '../../components/motion';
+import { reduceMotion } from '../../lib/motion';
 import type { DateIdea } from '../../couple/items';
 import { useItems } from '../../couple/hooks';
 import { Button } from '../../components/ui';
@@ -12,6 +14,9 @@ export default function DateJar({ c }: { c: Ctx }) {
   const ideas = useItems<DateIdea>('jar');
   const [text, setText] = useState('');
   const [peek, setPeek] = useState(false);
+  // 'shake': the jar wobbles for a moment before the idea comes out; 'leave': the reveal plays backwards before it goes
+  const [phase, setPhase] = useState<'idle' | 'shake' | 'leave'>('idle');
+  const later = (fn: () => void, ms: number) => { if (reduceMotion()) { fn(); return; } window.setTimeout(fn, ms); };
   const inJar = ideas.filter((i) => !i.data.drawnAt);
   const drawn = ideas.filter((i) => i.data.drawnAt).sort((a, b) => (b.data.drawnAt ?? '').localeCompare(a.data.drawnAt ?? ''));
   const current = drawn.find((i) => !i.data.doneAt);
@@ -24,25 +29,28 @@ export default function DateJar({ c }: { c: Ctx }) {
   };
   const draw = () => {
     const pick = drawIdea(inJar);
-    if (!pick) return;
-    c.put('jar', pick.id, { ...pick.data, drawnAt: new Date().toISOString() });
+    if (!pick || phase !== 'idle') return;
+    setPhase('shake');
+    later(() => { c.put('jar', pick.id, { ...pick.data, drawnAt: new Date().toISOString() }); setPhase('idle'); }, 380);
   };
   const done = () => {
-    if (!current) return;
-    c.put('jar', current.id, { ...current.data, doneAt: new Date().toISOString() });
-    toast('Date done. Draw the next one when you are ready.');
+    if (!current || phase !== 'idle') return;
+    const cur = current;
+    setPhase('leave');
+    later(() => { c.put('jar', cur.id, { ...cur.data, doneAt: new Date().toISOString() }); setPhase('idle'); toast('Date done. Draw the next one when you are ready.'); }, 220);
   };
   const putBack = () => {
-    if (!current) return;
-    const rest = { ...current.data }; delete rest.drawnAt;
-    c.put('jar', current.id, rest);
+    if (!current || phase !== 'idle') return;
+    const rest = { ...current.data }; delete rest.drawnAt; const id = current.id;
+    setPhase('leave');
+    later(() => { c.put('jar', id, rest); setPhase('idle'); }, 220);
   };
 
   return (
     <Section id="jar" title="Date-idea jar" order={80} defaultOpen={false} meta={plural(inJar.length, 'idea')}>
       <div className="card tg-jar">
         {current ? (
-          <div className="tg-reveal" data-testid="jar-reveal" aria-live="polite">
+          <div className={`tg-reveal${phase === 'leave' ? ' leaving' : ''}`} data-testid="jar-reveal" aria-live="polite">
             <span className="label">Drawn from the jar</span>
             <p className="display tg-reveal-t">{current.data.text}</p>
             <div className="tg-reveal-actions">
@@ -51,7 +59,7 @@ export default function DateJar({ c }: { c: Ctx }) {
             </div>
           </div>
         ) : (
-          <div className="tg-jar-draw">
+          <div className={`tg-jar-draw${phase === 'shake' ? ' shaking' : ''}`}>
             {inJar.length ? <>
               <p className="tg-jar-count"><span className="display tg-num">{inJar.length}</span> {inJar.length === 1 ? 'idea' : 'ideas'} in the jar</p>
               <Button onClick={draw}>Draw one</Button>
@@ -65,7 +73,7 @@ export default function DateJar({ c }: { c: Ctx }) {
         {inJar.length > 0 && (
           <Button variant="text" className="tg-peek" aria-expanded={peek} onClick={() => setPeek(!peek)}>{peek ? 'Hide the jar' : 'Peek inside'}</Button>
         )}
-        {peek && <ul className="tg-plain">{inJar.map((i) => <li key={i.id}>{i.data.text}</li>)}</ul>}
+        <Collapse open={peek && inJar.length > 0}><ul className="tg-plain">{inJar.map((i) => <li key={i.id}>{i.data.text}</li>)}</ul></Collapse>
         {past.length > 0 && <><div className="label tg-sub-h">Done together</div><ul className="tg-plain done">{past.map((i) => <li key={i.id}>{i.data.text}</li>)}</ul></>}
       </div>
     </Section>

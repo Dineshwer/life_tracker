@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../../components/ui';
+import { FadeImg } from '../../components/motion';
 
 export interface Demo { name: string; gif?: string; steps?: string[]; muscles?: string[]; yt?: string | null; ytTitle?: string; ytChannel?: string }
 type Manifest = Record<string, Demo>;
@@ -32,25 +33,33 @@ export function DemoThumb({ k, onOpen, size = 56 }: { k?: string; onOpen: (k: st
   if (!k || !d) return null;
   return (
     <button type="button" className="demo-thumb" style={{ width: size, height: size }} onClick={() => onOpen(k)} aria-label={`Show form: ${d.name}`}>
-      {d.gif ? <img src={gifUrl(d)} alt="" loading="lazy" /> : <span className="demo-play" aria-hidden>▶</span>}
+      {d.gif ? <FadeImg src={gifUrl(d)} alt="" loading="lazy" /> : <span className="demo-play" aria-hidden>▶</span>}
     </button>
   );
 }
 
-/** The form demo itself: animated picture, steps, and the tutorial video. Used inline and in the sheet. */
+/** The form demo itself: animated picture, steps, and the tutorial video. Used inline and in the sheet.
+    The video player loads only when tapped (a poster first): a YouTube frame is heavy and would stutter the row opening. */
 export function DemoBody({ k, autoVideo = false }: { k: string | null | undefined; autoVideo?: boolean }) {
   const m = useDemos(); const d = k ? m[k] : undefined;
   const [video, setVideo] = useState(false);
   useEffect(() => { setVideo(false); }, [k]);
   if (!d) return null;
-  const showVideo = !!d.yt && (video || (!d.gif && autoVideo));
+  const showVideo = !!d.yt && video;
+  const poster = !!d.yt && !d.gif && autoVideo && !video;
   return (
     <div className="demo-body">
-      {d.gif && <img className="demo-gif" src={gifUrl(d)} alt={`${d.name} form, two positions`} loading="lazy" decoding="async" width={360} height={240} />}
+      {d.gif && <FadeImg className="demo-gif" src={gifUrl(d)} alt={`${d.name} form, two positions`} loading="lazy" decoding="async" width={360} height={240} />}
       {d.muscles && d.muscles.length > 0 && <div className="label">Works: {d.muscles.join(', ')}</div>}
       {d.steps && d.steps.length > 0 && <ol className="demo-steps">{d.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
-      {d.yt && (showVideo
-        ? <div className="demo-video"><iframe src={`https://www.youtube-nocookie.com/embed/${d.yt}?rel=0`} title={d.ytTitle ?? d.name} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
+      {poster && (
+        <button type="button" className="demo-video demo-poster" onClick={() => setVideo(true)} aria-label={`Play tutorial: ${d.ytTitle ?? d.name}`}>
+          <FadeImg src={`https://i.ytimg.com/vi/${d.yt}/hqdefault.jpg`} alt="" loading="lazy" />
+          <span className="demo-poster-play" aria-hidden>▶</span>
+        </button>
+      )}
+      {d.yt && !poster && (showVideo
+        ? <div className="demo-video mo-swap"><iframe src={`https://www.youtube-nocookie.com/embed/${d.yt}?rel=0`} title={d.ytTitle ?? d.name} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
         : <button type="button" className="gym-btn gym-btn-ghost" onClick={() => setVideo(true)}>Watch tutorial{d.ytChannel ? ` · ${d.ytChannel}` : ''}</button>)}
       {d.yt && !d.gif && d.ytChannel && <div className="demo-cap">Tutorial by {d.ytChannel}</div>}
       {!d.gif && !d.yt && <p className="gym-muted">No demo found yet for this one.</p>}

@@ -1,6 +1,10 @@
 .set-stack { display: grid; gap: 16px; max-width: 760px; margin-top: 24px; }
-.set-card { padding: 24px; animation: setrise .5s var(--ease) both; animation-delay: var(--d, 0ms); }
-@keyframes setrise { from { opacity: 0; transform: translateY(10px); } }
+/* the shared soft entrance, staggered by position in the stack (capped), so cards always come in top to bottom */
+.set-card { padding: 24px; animation: enter var(--d-mid) var(--ios) both; animation-delay: 40ms; }
+.set-stack > :nth-child(2) { animation-delay: 75ms; } .set-stack > :nth-child(3) { animation-delay: 110ms; }
+.set-stack > :nth-child(4) { animation-delay: 145ms; } .set-stack > :nth-child(5) { animation-delay: 180ms; }
+.set-stack > :nth-child(n+6) { animation-delay: 215ms; }
+.route[data-enter='swipe'] .set-card, .route-exit .set-card { animation: none; }
 .set-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .set-h { font-size: 1.6rem; font-style: var(--em-style); font-variation-settings: 'SOFT' 100, 'WONK' 1; line-height: 1.1; }
 .set-card .field:last-of-type { margin-bottom: 0; }
@@ -55,7 +59,7 @@
 .set-mood-row { display: flex; gap: 8px; color: inherit; }
 .set-mood-l { font-weight: 600; color: var(--text); }
 
-.set-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.set-order { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .set-order li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: var(--r-control); }
 .set-order-n { width: 22px; font-weight: 800; color: var(--muted); }
 .set-order-l { flex: 1; display: grid; min-width: 0; }

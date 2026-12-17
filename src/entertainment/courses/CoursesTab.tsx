@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCourses } from '../state';
 import { TopicChips, Segmented } from '../ui/Chips';
 import { usePlayer } from '../ui/player';
@@ -25,22 +25,26 @@ export default function CoursesTab() {
   const available = useMemo(() => [...new Set(list.map((c) => c.topic))], [list]);
   const eff: TopicId | 'all' = topic === 'all' || available.includes(topic) ? topic : 'all';
   const shown = useMemo(() => list.filter((c) => (eff === 'all' || c.topic === eff) && (eff !== 'fin' || sub === 'all' || c.sub === sub)), [list, eff, sub]);
-  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [openId]);
+  // a course pushes in from the right; Back slides the list back in where you left it
+  const listY = useRef(0); const back = useRef(false);
+  const openCourse = (id: string) => { listY.current = window.scrollY; back.current = false; setOpenId(id); };
+  const closeCourse = () => { back.current = true; setOpenId(null); };
+  useLayoutEffect(() => { if (openId) window.scrollTo?.({ top: 0 }); else if (back.current) window.scrollTo?.({ top: listY.current }); }, [openId]);
 
   const open = openId ? [...api.mine, ...api.suggested].find((c) => c.id === openId) : undefined;
-  if (open) return <div className="cr"><CoursePage course={open} onBack={() => setOpenId(null)} /></div>;
+  if (open) return <div className="cr en-push"><CoursePage course={open} onBack={closeCourse} /></div>;
 
   // play a lecture of a course from its card: needs the lecture's id, so use the cached/loaded playlist
   const playIndex = async (c: CourseView, i: number) => {
     try {
       const d = await playlistVideos(c.id);
       const v = d.videos[i]; if (v) play({ ytId: v.ytId, title: v.title, playlistId: c.id });
-    } catch { setOpenId(c.id); }
+    } catch { openCourse(c.id); }
   };
   const label = TOPICS.find((t) => t.id === eff)?.label;
 
   return (
-    <div className="cr">
+    <div className={`cr${back.current ? ' en-pop' : ''}`}>
       <Segmented<Which> label="Courses list" value={which} onChange={(w) => { setWhich(w); setAdding(false); }} options={[{ id: 'mine', label: 'Mine', count: api.mine.length }, { id: 'suggested', label: 'Suggested', count: api.suggested.length }]} />
       {available.length > 1 && <TopicChips value={eff} onChange={(t) => { setTopic(t); setSub('all'); }} available={available} sub={sub} onSub={setSub} />}
 
@@ -60,7 +64,7 @@ export default function CoursesTab() {
         <div className="cr-list">
           {shown.map((c) => (
             <CourseCard key={c.id} course={c}
-              onOpen={() => setOpenId(c.id)} onContinue={(i) => void playIndex(c, i)}
+              onOpen={() => openCourse(c.id)} onContinue={(i) => void playIndex(c, i)}
               onAdd={() => api.addToMine(c.id)} onRemove={() => api.removeFromMine(c.id)} onDismiss={() => api.dismiss(c.id)} />
           ))}
         </div>

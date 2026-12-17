@@ -3,6 +3,9 @@ import { contrastIssues } from './fixtures';
 
 /* Celebrations: small wins (burst + card), big wins (full screen, tap to skip), partner wins, once per win, never on load. */
 
+// the burst and full-screen moment are motion: check them with motion on (the reduce-motion case sets it per test)
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 const KEY = 'life-tracker-v1';
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Collapse, Num, Swap, useThumb } from '../components/motion';
+import { DUR, reduceMotion, useAfterFirstFrame, useFlip } from '../lib/motion';
 import { useStore } from '../store';
 import type { Habit, Stat } from '../types';
 import { Button, Page, SectionHeader, Sheet } from '../components/ui';
@@ -21,14 +23,47 @@ const loadView = (): Metric[] => {
   return ALL;
 };
 
+/** Keeps something on screen for a moment after it is switched off so it can fade out (Collapse is for blocks; this is for grid cells). */
+function usePresence(on: boolean): { mounted: boolean; leaving: boolean; changed: boolean } {
+  const [mounted, setMounted] = useState(on);
+  const changed = useRef(false); const first = useRef(on);
+  if (on !== first.current) { changed.current = true; first.current = on; }
+  useEffect(() => {
+    if (on) { setMounted(true); return; }
+    if (reduceMotion()) { setMounted(false); return; }
+    const t = window.setTimeout(() => setMounted(false), DUR.fast + 20); return () => window.clearTimeout(t);
+  }, [on]);
+  return { mounted: on || mounted, leaving: !on, changed: changed.current };
+}
+const cellCls = (p: { leaving: boolean; changed: boolean }) => (p.leaving ? ' hb-cell-out' : p.changed ? ' mo-swap' : '');
+
+/** None / Min / Full for one day, with a thumb that glides to the chosen one. */
+function FixSeg({ habit, d, cur }: { habit: Habit; d: string; cur: 'none' | 'min' | 'full' }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const opts = ['none', 'min', 'full'] as const;
+  useThumb(ref, opts.indexOf(cur));
+  return (
+    <div className="hb-fix-seg" role="group" aria-label={`${habit.name}, ${d}`} ref={ref}>
+      <span className="mo-thumb hb-fix-thumb" aria-hidden />
+      {opts.map((lv) => (
+        <button key={lv} type="button" data-thumb aria-pressed={cur === lv} className={cur === lv ? 'on' : ''}
+          onClick={() => logHabitUndoable(habit.id, d, lv === 'none' ? null : lv)}>{lv === 'none' ? 'Not done' : lv === 'min' ? 'Min' : 'Full'}</button>
+      ))}
+    </div>
+  );
+}
+
 /** Set any of the last 7 days to none / minimum / full. Logging a missed day takes its penalty back; clearing a settled day puts it back. */
 function FixDays({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
   const logs = useStore((s) => s.habitLogs);
   const t0 = today();
   const days = Array.from({ length: 7 }, (_, i) => addDays(t0, -i));
+  // keep the last habit while the sheet slides away, so it does not empty out on the way down
+  const lastRef = useRef(habit); if (habit) lastRef.current = habit;
+  const shownHabit = habit ?? lastRef.current;
   return (
-    <Sheet open={!!habit} onClose={onClose} title={habit ? habit.name : ''}>
-      {habit && (
+    <Sheet open={!!habit} onClose={onClose} title={shownHabit ? shownHabit.name : ''}>
+      {shownHabit && ((habit) => (
         <div className="hb-fix">
           <p className="hb-fix-note">Forgot to tick a day? Set it here. A missed day costs {MISSED_PENALTY} XP; logging it takes that back.</p>
           {days.map((d) => {
@@ -40,17 +75,12 @@ function FixDays({ habit, onClose }: { habit: Habit | null; onClose: () => void 
                   <span>{d === t0 ? 'Today' : d === addDays(t0, -1) ? 'Yesterday' : fromISO(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                   {missed && <small className="hb-fix-miss">missed</small>}
                 </div>
-                <div className="hb-fix-seg" role="group" aria-label={`${habit.name}, ${d}`}>
-                  {(['none', 'min', 'full'] as const).map((lv) => (
-                    <button key={lv} type="button" aria-pressed={cur === lv} className={cur === lv ? 'on' : ''}
-                      onClick={() => logHabitUndoable(habit.id, d, lv === 'none' ? null : lv)}>{lv === 'none' ? 'Not done' : lv === 'min' ? 'Min' : 'Full'}</button>
-                  ))}
-                </div>
+                <FixSeg habit={habit} d={d} cur={cur} />
               </div>
             );
           })}
         </div>
-      )}
+      ))(shownHabit)}
     </Sheet>
   );
 }
@@ -70,6 +100,10 @@ export default function Habits() {
     try { synced.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
   };
   const show = (m: Metric) => view.includes(m);
+  const pStreak = usePresence(show('streaks'));
+  const pPct = usePresence(show('percentage'));
+  const drawn = useAfterFirstFrame();
+  const listRef = useRef<HTMLDivElement>(null);
 
   const active = habits.filter((h) => !h.archived);
   const archived = habits.filter((h) => h.archived);
@@ -91,6 +125,8 @@ export default function Habits() {
   };
 
   const edit = (h: Habit | null) => { setEditing(h); setOpen(true); };
+  // rows glide to their new place when a habit is archived, restored or moved to another stat; new ones rise in
+  useFlip(listRef, habits.map((h) => `${h.id}:${h.stat}:${h.archived ? 1 : 0}`).join());
 
   const ringPct = overall;
   const R = 62, CIRC = 2 * Math.PI * R;
@@ -100,34 +136,35 @@ export default function Habits() {
 
   return (
     <Page title="Habits" kicker={`${active.length} active`} actions={<Button variant="ghost" onClick={() => edit(null)}><IconPlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />Add</Button>}>
-      <section className="card hb-hero hb-rise" style={{ ['--i' as string]: 0 }}>
+      <section className="card hb-hero enter" style={{ ['--i' as string]: 0 }}>
         <div className="hb-score">
           <div className="hb-ringw" role="img" aria-label={`Weekly score ${Math.round(overall * 100)} percent`}>
             <svg viewBox="0 0 150 150">
               <circle cx="75" cy="75" r={R} fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
-              {show('percentage') && <circle className="hb-arc" cx="75" cy="75" r={R} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - ringPct)} transform="rotate(-90 75 75)" />}
+              <circle className={`hb-arc${show('percentage') ? '' : ' off'}`} cx="75" cy="75" r={R} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={CIRC} strokeDashoffset={drawn && show('percentage') ? CIRC * (1 - ringPct) : CIRC} transform="rotate(-90 75 75)" />
             </svg>
-            <div className="c">{show('percentage') ? <div className="display hb-big">{Math.round(overall * 100)}<small>%</small></div> : <div className="display hb-big" style={{ color: 'var(--faint)' }}>&mdash;</div>}</div>
+            <div className="c"><Swap k={show('percentage') ? 'pct' : 'off'}>{show('percentage') ? <div className="display hb-big"><Num value={Math.round(overall * 100)} /><small>%</small></div> : <div className="display hb-big" style={{ color: 'var(--faint)' }}>&mdash;</div>}</Swap></div>
           </div>
           <div>
             <div className="label">Weekly score</div>
-            <h2 className="display hb-lede">{overall >= 0.8 ? 'Locked in.' : overall >= 0.5 ? 'Holding steady.' : 'Room to grow.'}</h2>
+            <h2 className="display hb-lede"><Swap k={overall >= 0.8 ? 'a' : overall >= 0.5 ? 'b' : 'c'} as="span">{overall >= 0.8 ? 'Locked in.' : overall >= 0.5 ? 'Holding steady.' : 'Room to grow.'}</Swap></h2>
             <div className="hb-metrics" role="group" aria-label="Metrics shown">
               {ALL.map((m) => <button key={m} className="hb-chip" aria-pressed={show(m)} onClick={() => toggle(m)}>{m}</button>)}
             </div>
           </div>
         </div>
         <div className="hb-aside">
-          {show('streaks') && (
+          <Collapse open={show('streaks')}>
             <div className="hb-best">
-              <div><div className="label">Longest running</div><div className="display n">{best}<span className="label"> days</span></div></div>
-              <div><div className="label">Holding streaks</div><div className="display n">{holding}<span className="label"> of {rows.length}</span></div></div>
+              <div><div className="label">Longest running</div><div className="display n"><Num value={best} /><span className="label"> days</span></div></div>
+              <div><div className="label">Holding streaks</div><div className="display n"><Num value={holding} /><span className="label"> of {rows.length}</span></div></div>
             </div>
-          )}
-          {show('heatmap') && <Heatmap color="var(--accent)" level={aggLevel} label="Overall 12-week completion" />}
+          </Collapse>
+          <Collapse open={show('heatmap')}><Heatmap color="var(--accent)" level={aggLevel} label="Overall 12-week completion" /></Collapse>
         </div>
       </section>
 
+      <div className="hb-lists" ref={listRef}>
       {STATS.map((s: Stat) => {
         const g = rows.filter((r) => r.h.stat === s);
         if (!g.length) return null;
@@ -137,15 +174,15 @@ export default function Habits() {
             <SectionHeader label={STAT_LABEL[s]} right={<><i className="hb-dot" style={{ background: color }} />{g.length}</>} />
             <div className="hb-list">
             {g.map(({ h, m, st, wk }) => (
-              <div className="card hb-row hb-rise" key={h.id} style={{ ['--c' as string]: color, ['--i' as string]: 1 + Math.min(n++, 10) }}>
+              <div className="card hb-row enter" key={h.id} data-flip={h.id} style={{ ['--c' as string]: color, ['--i' as string]: 1 + Math.min(n++, 10) }}>
                 <div className="hb-id">
                   <button className="name" onClick={() => edit(h)}>{h.name}</button>
                   <div className="hb-cad">{h.mustDo && <span className="hb-must-tag">must-do</span>}{cadenceText(h)} &middot; {h.xp} XP</div>
                 </div>
-                {show('streaks') && (
-                  <div className={`hb-streak${st.n ? ' on' : ''}`} title="Current streak">
+                {pStreak.mounted && (
+                  <div className={`hb-streak${st.n ? ' on' : ''}${cellCls(pStreak)}`} title="Current streak">
                     <IconFlame size={18} />
-                    <span className="display v">{st.n}</span><i>{st.unit}</i>
+                    <span className="display v"><Num value={st.n} /></span><i>{st.unit}</i>
                   </div>
                 )}
                 <button type="button" className="hb-week" onClick={() => setFixing(h)} aria-label={`${h.name}: last 7 days. Tap to fix a day`} title="Tap to fix a day">
@@ -155,14 +192,14 @@ export default function Habits() {
                     return <span key={d} className={`hb-d hb-d-${st2}${d === t0 ? ' hb-now' : ''}`} />;
                   })}
                 </button>
-                {show('percentage') && <div className="hb-pct"><span className="display v">{Math.round(wk * 100)}</span><i>%</i></div>}
-                {show('heatmap') && (
+                {pPct.mounted && <div className={`hb-pct${cellCls(pPct)}`}><span className="display v"><Num value={Math.round(wk * 100)} /></span><i>%</i></div>}
+                <Collapse open={show('heatmap')} className="hb-hm">
                   <Heatmap color={color} label={`${h.name} 12-week history`} level={(d) => {
                     const l = m.get(d); if (l) return l.level === 'full' ? 4 : 2;
                     if (h.cadence.type === 'weekly') return d < addDays(today(), 0) ? 0 : -1;
                     return isSched(h, d) ? (d < today() ? 0 : -1) : -1;
                   }} />
-                )}
+                </Collapse>
               </div>
             ))}
             </div>
@@ -175,10 +212,12 @@ export default function Habits() {
         <section className="hb-arch">
           <SectionHeader label="Archived" right={archived.length} />
           <div className="hb-list">
-          {archived.map((h) => <div className="card hb-arow" key={h.id}><div><button className="name" onClick={() => edit(h)}>{h.name}</button><div className="hb-cad">{STAT_LABEL[h.stat]} &middot; {cadenceText(h)}</div></div></div>)}
+          {archived.map((h) => <div className="card hb-arow" key={h.id} data-flip={h.id}><div><button className="name" onClick={() => edit(h)}>{h.name}</button><div className="hb-cad">{STAT_LABEL[h.stat]} &middot; {cadenceText(h)}</div></div></div>)}
           </div>
         </section>
       )}
+
+      </div>
 
       <FixDays habit={fixing} onClose={() => setFixing(null)} />
       <HabitSheet habit={editing} open={open} onClose={() => setOpen(false)} onSave={(h) => upsert('habits', h)} />

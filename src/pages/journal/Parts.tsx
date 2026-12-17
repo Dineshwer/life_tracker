@@ -1,3 +1,4 @@
+import { useCountUp } from '../../lib/motion';
 import { useMemo, useState } from 'react';
 import type { Conversation, JournalEntry } from '../../types';
 import { Button, SectionHeader } from '../../components/ui';
@@ -53,20 +54,22 @@ export function Conversations() {
     while (set.has(d)) { n++; d = addDays(d, -1); }
     return n;
   }, [convs, t]);
-  const add = () => { const w = who.trim(); if (!w) return; upsert('conversations', { id: uid(), date: t, who: w, note: note.trim() || undefined } as Conversation); setWho(''); setNote(''); };
+  const shownStreak = useCountUp(streak);
+  const [fresh, setFresh] = useState<string | null>(null); // the row you just logged slides in
+  const add = () => { const w = who.trim(); if (!w) return; const id = uid(); setFresh(id); upsert('conversations', { id, date: t, who: w, note: note.trim() || undefined } as Conversation); setWho(''); setNote(''); };
   const recent = [...convs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
     <section>
       <SectionHeader label="Conversations" />
-      <div className="card conv j-fx" style={{ ['--i' as string]: 4 }}>
-        <div className="streak"><b className="display">{streak}</b><span><span className="label">day streak</span><span className="streak-sub">of talking to someone new</span></span></div>
+      <div className="card conv enter" style={{ ['--i' as string]: 4 }}>
+        <div className="streak"><b className="display mo-num">{shownStreak}</b><span><span className="label">day streak</span><span className="streak-sub">of talking to someone new</span></span></div>
         <form className="mini-form" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="Who did you talk to?" aria-label="Who" />
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note (optional)" aria-label="Note" />
           <Button variant="ghost" type="submit">Log</Button>
         </form>
         {recent.map((c) => (
-          <div className="list-row" key={c.id}>
+          <div className={`list-row${c.id === fresh ? ' j-new' : ''}`} key={c.id}>
             <span>{c.who}{c.note && <span style={{ color: 'var(--muted)' }}> &middot; {c.note}</span>}</span>
             <small>{fromISO(c.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small>
           </div>

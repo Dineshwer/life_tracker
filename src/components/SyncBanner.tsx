@@ -4,6 +4,7 @@ import { useSyncInfo, syncNow } from '../sync/api';
 import { useOnline } from './sync/actions';
 import { plural } from './sync/format';
 import { Button } from './ui';
+import { Collapse } from './motion';
 import './sync-banner.css';
 
 export type BannerKind = 'offline' | 'error' | 'stuck' | null;
@@ -51,5 +52,6 @@ export default function SyncBanner() {
   const [busy, setBusy] = useState(false);
   const kind = bannerKind(info, online, stuck);
   const retry = async () => { setBusy(true); try { await syncNow(); } catch { /* status shows the error */ } setBusy(false); };
-  return <SyncBannerView kind={kind} pending={info.pending} error={info.error ? info.error.replace(/\.$/, '') : undefined} onRetry={retry} retrying={busy} />;
+  // opens and closes smoothly instead of pushing the whole page down in one frame
+  return <Collapse open={!!kind}><SyncBannerView kind={kind} pending={info.pending} error={info.error ? info.error.replace(/\.$/, '') : undefined} onRetry={retry} retrying={busy} /></Collapse>;
 }

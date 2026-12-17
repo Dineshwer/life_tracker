@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { QUEST_IDEAS } from '../../couple/rules';
 import { COUPLE_XP, type Quest } from '../../couple/items';
 import { useItems } from '../../couple/hooks';
@@ -9,6 +9,25 @@ import { toast } from '../../components/Toast';
 import { Section } from './common';
 import { first, newId, type Ctx } from './util';
 import type { Row } from './stats';
+import { Swap } from '../../components/motion';
+import { useFlip, useListPresence } from '../../lib/motion';
+
+/** One list of quests: done ones sink to the bottom with a glide, removed ones fade out, Done cross-fades to the tick. */
+function QuestList({ list, action }: { list: Row<Quest>[]; action: (q: Row<Quest>) => ReactNode }) {
+  const shown = useListPresence(list.slice(0, 8), (q) => q.id);
+  const ref = useRef<HTMLUListElement>(null);
+  useFlip(ref, shown.map((x) => x.key + (x.item.data.done ? 'd' : '') + (x.exiting ? '-' : '')).join());
+  return (
+    <ul className="tg-list" ref={ref}>
+      {shown.map(({ item: q, exiting }) => (
+        <li key={q.id} data-flip={q.id} className={`tg-quest${q.data.done ? ' done' : ''}${exiting ? ' flip-exit' : ''}`} aria-hidden={exiting || undefined}>
+          <span className="tg-quest-t">{q.data.title}</span>
+          <Swap as="span" k={q.data.done ? 'done' : 'open'} className="tg-quest-act">{q.data.done ? <span className="tg-ok"><IconCheck size={14} /> Done</span> : action(q)}</Swap>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function SetQuest({ c, open, onClose }: { c: Ctx; open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState('');
@@ -36,6 +55,7 @@ function SetQuest({ c, open, onClose }: { c: Ctx; open: boolean; onClose: () => 
 export default function Quests({ c }: { c: Ctx }) {
   const quests = useItems<Quest>('quests');
   const [open, setOpen] = useState(false);
+  const [seq, setSeq] = useState(0); // a fresh form per opening; the key never changes on close, so the sheet slides away
   const pn = first(c.partnerName);
   const forMe = quests.filter((q) => q.data.for === c.meId).sort((a, b) => Number(!!a.data.done) - Number(!!b.data.done));
   const forThem = quests.filter((q) => q.data.for === c.partnerId).sort((a, b) => Number(!!a.data.done) - Number(!!b.data.done));
@@ -56,33 +76,17 @@ export default function Quests({ c }: { c: Ctx }) {
       <div className="tg-two">
         <div className="card tg-list-card" data-testid="quests-mine">
           <div className="tg-card-h"><span className="label">From {pn}, for you</span></div>
-          {forMe.length ? (
-            <ul className="tg-list">
-              {forMe.slice(0, 8).map((q) => (
-                <li key={q.id} className={`tg-quest${q.data.done ? ' done' : ''}`}>
-                  <span className="tg-quest-t">{q.data.title}</span>
-                  {q.data.done ? <span className="tg-ok"><IconCheck size={14} /> Done</span> : <Button variant="ghost" onClick={() => complete(q)}>Done</Button>}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="tg-empty">No quests from {pn} yet.</p>}
+          {forMe.length ? <QuestList list={forMe} action={(q) => <Button variant="ghost" onClick={() => complete(q)}>Done</Button>} />
+            : <p className="tg-empty">No quests from {pn} yet.</p>}
         </div>
         <div className="card tg-list-card" data-testid="quests-theirs">
           <div className="tg-card-h"><span className="label">From you, for {pn}</span></div>
-          {forThem.length ? (
-            <ul className="tg-list">
-              {forThem.slice(0, 8).map((q) => (
-                <li key={q.id} className={`tg-quest${q.data.done ? ' done' : ''}`}>
-                  <span className="tg-quest-t">{q.data.title}</span>
-                  {q.data.done ? <span className="tg-ok"><IconCheck size={14} /> Done</span> : <Button variant="text" onClick={() => remove(q)} aria-label={`Remove quest ${q.data.title}`}>Remove</Button>}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="tg-empty">Ask for what makes you feel loved.</p>}
-          <Button variant="ghost" className="tg-add" onClick={() => setOpen(true)}><IconPlus size={14} /> Set a quest for {pn}</Button>
+          {forThem.length ? <QuestList list={forThem} action={(q) => <Button variant="text" onClick={() => remove(q)} aria-label={`Remove quest ${q.data.title}`}>Remove</Button>} />
+            : <p className="tg-empty">Ask for what makes you feel loved.</p>}
+          <Button variant="ghost" className="tg-add" onClick={() => { setSeq((n) => n + 1); setOpen(true); }}><IconPlus size={14} /> Set a quest for {pn}</Button>
         </div>
       </div>
-      <SetQuest key={String(open)} c={c} open={open} onClose={() => setOpen(false)} />
+      <SetQuest key={seq} c={c} open={open} onClose={() => setOpen(false)} />
     </Section>
   );
 }

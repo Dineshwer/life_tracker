@@ -4,6 +4,7 @@ import { today, weekDays } from '../../lib/dates';
 import { CARDIO } from './program';
 import { DemoThumb } from './demos';
 import { synced } from '../../lib/synced';
+import { Collapse, Swap } from '../../components/motion';
 
 interface Log { id: string; date: string; what: string; minutes: number }
 const KEY = 'ledger-cardio';
@@ -23,12 +24,12 @@ export default function CardioCard({ onDemo }: { onDemo: (k: string) => void }) 
     setOpen(false);
   };
   return (
-    <section className="card cardio gym-rise">
+    <section className="card cardio enter" style={{ ['--i' as string]: 4 }}>
       <div className="cardio-head">
-        <div><span className="label">Optional cardio</span><div className="gym-muted">{mins ? `${mins} min this week` : 'Not required. Add it when you feel like it.'}</div></div>
+        <div><span className="label">Optional cardio</span><Swap k={mins} className="gym-muted">{mins ? `${mins} min this week` : 'Not required. Add it when you feel like it.'}</Swap></div>
         <button className="gym-btn gym-btn-ghost gym-btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : 'Add cardio'}</button>
       </div>
-      {open && (
+      <Collapse open={open}>
         <ul className="cardio-list">
           {CARDIO.map((c) => (
             <li key={c.id}>
@@ -39,7 +40,7 @@ export default function CardioCard({ onDemo }: { onDemo: (k: string) => void }) 
           ))}
           <li className="cardio-note">Best after lifting or on mobility days. Build up slowly, no more than about 10% more a week. Skip it when you feel run down.</li>
         </ul>
-      )}
+      </Collapse>
     </section>
   );
 }

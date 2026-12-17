@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Collapse } from '../../components/motion';
+import { DUR } from '../../lib/motion';
 import type { Habit, Stat } from '../../types';
 import { Button, Field, Sheet } from '../../components/ui';
 import { STATS, STAT_LABEL } from '../../lib/xp';
@@ -23,6 +25,9 @@ function Form({ habit, onSave, onClose }: { habit: Habit | null; onSave: (h: Hab
   const [ut, setUt] = useState(habit?.unit?.target ?? 0);
   const [must, setMust] = useState(!!habit?.mustDo);
   const valid = name.trim() && (kind !== 'days' || days.length > 0);
+  // focus the name once the sheet has slid up: opening the keyboard mid-slide makes the page jump
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { const t = window.setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest('form')) nameRef.current?.focus({ preventScroll: true }); }, DUR.slow); return () => window.clearTimeout(t); }, []);
 
   const save = (archived?: boolean) => {
     const cadence: Habit['cadence'] = kind === 'daily' ? { type: 'daily' } : kind === 'weekly' ? { type: 'weekly', perWeek: Math.min(7, Math.max(1, per)) } : { type: 'days', days: [...days].sort() };
@@ -32,15 +37,15 @@ function Form({ habit, onSave, onClose }: { habit: Habit | null; onSave: (h: Hab
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
-      <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
+      <Field label="Name"><input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Stat"><select value={stat} onChange={(e) => setStat(e.target.value as Stat)}>{STATS.map((s) => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}</select></Field>
       <Field label="Cadence"><select value={kind} onChange={(e) => setKind(e.target.value as Kind)}><option value="daily">Every day</option><option value="weekly">Times per week</option><option value="days">Specific days</option></select></Field>
-      {kind === 'weekly' && <Field label="Times per week"><input type="number" min={1} max={7} value={per} onChange={(e) => setPer(+e.target.value)} /></Field>}
-      {kind === 'days' && (
+      <Collapse open={kind === 'weekly'}><Field label="Times per week"><input type="number" min={1} max={7} value={per} onChange={(e) => setPer(+e.target.value)} /></Field></Collapse>
+      <Collapse open={kind === 'days'}>
         <div className="field"><span className="label">Days</span>
           <div className="hb-chips">{DAYS.map((d, i) => <button type="button" key={d} className="hb-chip" aria-pressed={days.includes(i)} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])}>{d}</button>)}</div>
         </div>
-      )}
+      </Collapse>
       <Field label="XP for full completion"><input type="number" min={1} value={xp} onChange={(e) => setXp(+e.target.value)} /></Field>
       <Field label="Minimum version"><input value={min} placeholder="What still counts on a bad day" onChange={(e) => setMin(e.target.value)} /></Field>
       <div className="hb-row2">

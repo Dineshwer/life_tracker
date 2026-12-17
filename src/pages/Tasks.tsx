@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useFlip, useListPresence } from '../lib/motion';
+import { toast } from '../components/Toast';
 import type { Task, TaskContext } from '../types';
 import { Page, Ring, Button } from '../components/ui';
 import { IconPlus } from '../components/icons';
@@ -60,7 +63,31 @@ const Empty = ({ kind, children }: { kind: Parameters<typeof Sketch>[0]['kind'];
   <div className="tk-empty"><Sketch kind={kind} /><p>{children}</p></div>
 );
 
-function Row({ task, subs, onEdit, onComplete, i }: { task: Task; subs: Task[]; onEdit: (t: Task) => void; onComplete: (id: string) => void; i: number }) {
+/** Phones get the add box by the thumb (fixed above the bar). It is rendered into <body> so it never rides the moving page. */
+function useIsPhone() {
+  const q = '(max-width: 859px)';
+  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q); const on = () => setPhone(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
+  return phone;
+}
+
+/** A list of task rows: rows that leave (completed, filtered out) fold away, the rest glide into place, new ones rise in. */
+function Rows({ list, subsOf, onEdit, onComplete }: { list: Task[]; subsOf: Map<string, Task[]>; onEdit: (t: Task) => void; onComplete: (id: string) => void }) {
+  const items = useListPresence(list, (t) => t.id);
+  const ref = useRef<HTMLDivElement>(null);
+  useFlip(ref, items.map((x) => x.key).join());
+  return (
+    <div className="tk-list card" ref={ref}>
+      {items.map(({ item: t, key, exiting }) => (
+        <div className={`mo-row tk-rowwrap${exiting ? ' flip-exit' : ''}`} key={key} data-flip={key} aria-hidden={exiting || undefined}>
+          <Row task={t} subs={subsOf.get(t.id) ?? []} onEdit={onEdit} onComplete={onComplete} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Row({ task, subs, onEdit, onComplete }: { task: Task; subs: Task[]; onEdit: (t: Task) => void; onComplete: (id: string) => void }) {
   const [xp, setXp] = useState(false);
   const timer = useRef<number>();
   const overdue = !task.done && !!task.date && task.date < today();
@@ -73,7 +100,7 @@ function Row({ task, subs, onEdit, onComplete, i }: { task: Task; subs: Task[]; 
     toggleTaskUndoable(task.id);
   };
   return (
-    <div className={`tk-row tk-fx${task.done ? ' done' : ''}`} style={{ ['--i' as string]: i }}>
+    <div className={`tk-row${task.done ? ' done' : ''}`}>
       <Ring state={task.done ? 'full' : 'none'} label={`Complete ${task.title}`} onClick={complete} color={CTX_COLOR[task.context]} />
       <div className="tk-main">
         <button className="tk-hit" onClick={() => onEdit(task)}>
@@ -142,9 +169,19 @@ export default function Tasks() {
       ...(view === 'goals' ? { horizon: 'short' as const } : { date: view === 'upcoming' ? addDays(t0, 1) : t0 }),
     });
     setDraft('');
+    if (view === 'done') toast('Added to Today');
   };
   const edit = (t: Task) => { setEditing(t); setSheet(true); };
-  const renderRows = (list: Task[]) => <div className="tk-list card">{list.map((t, i) => <Row key={t.id} i={i} task={t} subs={subsOf.get(t.id) ?? []} onEdit={edit} onComplete={onComplete} />)}</div>;
+  const renderRows = (list: Task[]) => <Rows list={list} subsOf={subsOf} onEdit={edit} onComplete={onComplete} />;
+  // the list slides in from the side of the tab you picked
+  const vi = VIEWS.findIndex((v) => v.id === view);
+  const prevVi = useRef(vi); const dir = vi === prevVi.current ? '' : vi > prevVi.current ? 'next' : 'prev';
+  useEffect(() => { prevVi.current = vi; }, [vi]);
+  // the phone add box lives in <body>: it fades out with the page when you leave Tasks
+  const phone = useIsPhone();
+  const marker = useRef<HTMLSpanElement>(null);
+  const [leaving, setLeaving] = useState(false);
+  useLayoutEffect(() => { const l = !!marker.current?.closest('.route-exit'); if (l !== leaving) setLeaving(l); }); // eslint-disable-line react-hooks/exhaustive-deps -- checked every render, guarded
 
   const groups: [string, Task[]][] = [];
   upcoming.forEach((t) => {
@@ -156,30 +193,33 @@ export default function Tasks() {
 
   return (
     <Page title="Tasks" kicker="Work, in order" actions={<Button variant="ghost" onClick={() => { setEditing(null); setSheet(true); }}><IconPlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />New</Button>}>
-      <div className="tk-composer card tk-fx" style={{ ['--i' as string]: 0 }}>
-        <span className="tk-composer-plus"><IconPlus size={18} /></span>
-        <input value={draft} placeholder={view === 'goals' ? 'Name a goal worth chasing' : 'What needs doing?'} aria-label="Capture a task"
-          onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') capture(); }} />
-        <button className="tk-kbd" onClick={capture} disabled={!draft.trim()} aria-label={view === 'upcoming' ? 'Add task for tomorrow' : 'Add task'}><span className="tk-add-label">Add</span><kbd>Enter</kbd></button>
-      </div>
+      <span ref={marker} hidden />
+      {((el) => (phone && typeof document !== 'undefined' ? createPortal(el, document.body) : el))(
+        <div className={`tk-composer card enter${leaving ? ' leaving' : ''}`} style={{ ['--i' as string]: 0 }}>
+          <span className="tk-composer-plus"><IconPlus size={18} /></span>
+          <input value={draft} placeholder={view === 'goals' ? 'Name a goal worth chasing' : 'What needs doing?'} aria-label="Capture a task"
+            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') capture(); }} />
+          <button className="tk-kbd" onClick={capture} disabled={!draft.trim()} aria-label={view === 'upcoming' ? 'Add task for tomorrow' : 'Add task'}><span className="tk-add-label">Add</span><kbd>Enter</kbd></button>
+        </div>,
+      )}
 
-      <div className="tk-seg tk-fx" style={{ ['--i' as string]: 1, ['--n' as string]: VIEWS.length, ['--k' as string]: VIEWS.findIndex((v) => v.id === view) }} role="tablist">
+      <div className="tk-seg enter" style={{ ['--i' as string]: 1, ['--n' as string]: VIEWS.length, ['--k' as string]: VIEWS.findIndex((v) => v.id === view) }} role="tablist">
         <span className="tk-seg-thumb" aria-hidden="true" />
         {VIEWS.map((v) => (
           <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => setView(v.id)}>
-            {v.label}{counts[v.id] > 0 && <sup>{counts[v.id]}</sup>}
+            {v.label}<sup className={counts[v.id] > 0 ? '' : 'zero'} aria-hidden={counts[v.id] > 0 ? undefined : true}>{counts[v.id]}</sup>
           </button>
         ))}
       </div>
 
-      <div className="tk-chips tk-fx" style={{ ['--i' as string]: 2 }}>
+      <div className="tk-chips enter" style={{ ['--i' as string]: 2 }}>
         <button className={`tk-chip${!ctx ? ' on' : ''}`} onClick={() => setCtx(null)}>All</button>
         {CONTEXTS.map((c) => <button key={c} className={`tk-chip${ctx === c ? ' on' : ''}`} style={{ ['--c' as string]: CTX_COLOR[c] }} onClick={() => setCtx(ctx === c ? null : c)}><i />{c}</button>)}
         {tags.length > 0 && <span className="tk-sep" />}
         {tags.map((g) => <button key={g} className={`tk-chip tk-tagchip${tag === g ? ' on' : ''}`} onClick={() => setTag(tag === g ? null : g)}>#{g}</button>)}
       </div>
 
-      <div key={view} className="tk-view">
+      <div key={view} className="tk-view enter" data-dir={dir} style={{ ['--i' as string]: 3 }}>
       {view === 'today' && (
         todayList.length === 0 ? <Empty kind="desk">Nothing due. A clear desk.</Empty> : (
           <>

@@ -1,14 +1,14 @@
-@keyframes j-up { from { opacity: 0; transform: translateY(10px); } }
-.j-fx { animation: j-up .55s var(--ease) both; animation-delay: min(calc(var(--i, 0) * 55ms), 360ms); }
+/* entrance: the shared .enter (styles/motion.css) */
 
 .j-grid { display: grid; gap: 8px; }
 @media (min-width: 960px) { .j-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 56px; } }
 
 /* mode switch */
 .j-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; max-width: 360px; margin-top: 24px; padding: 4px; border-radius: calc(var(--r-card) * .78); background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--line); box-shadow: 0 1px 3px color-mix(in srgb, var(--accent-ink) 20%, transparent) inset; }
-.j-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); border-radius: var(--r-control); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow), 0 0 18px -6px var(--glow); transform: translateX(calc(var(--k) * 100%)); transition: transform .38s cubic-bezier(.5, 1.25, .5, 1); }
+.j-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); border-radius: var(--r-control); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow), 0 0 18px -6px var(--glow); transform: translateX(calc(var(--k) * 100%)); transition: transform var(--d-slow) var(--ios); }
 .j-seg button { position: relative; z-index: 1; background: none; border: 0; padding: 10px 8px; font-size: .9rem; font-weight: 550; color: var(--muted); transition: color .2s var(--ease); min-width: 0; border-radius: var(--r-control); }
-.j-seg button.on, .j-seg button:hover { color: var(--text); }
+.j-seg button.on { color: var(--text); }
+@media (hover: hover) { .j-seg button:hover { color: var(--text); } }
 
 /* writing surface */
 .paper { margin-top: 24px; padding: 32px 24px 20px; position: relative; }
@@ -18,8 +18,8 @@
 .j-date { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.15; font-weight: var(--display-weight); overflow-wrap: anywhere; }
 .paper .j-date, .paper .j-prompt, .paper .w-num { font-style: var(--em-style); }
 .j-prompt { font-size: 1.2rem; color: color-mix(in srgb, var(--accent-2) 72%, var(--text)); margin: 12px 0 24px; line-height: 1.4; max-width: 34em; font-weight: var(--display-weight); }
-.j-serif { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: none; color: var(--muted); font-size: 1.05rem; transition: all .2s var(--ease); position: relative; z-index: 1; }
-.j-serif:hover { color: var(--text); }
+.j-serif { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: none; color: var(--muted); font-size: 1.05rem; transition: color var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios), box-shadow var(--d-mid) var(--ios); position: relative; z-index: 1; }
+@media (hover: hover) { .j-serif:hover { color: var(--text); } }
 .j-serif.on { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 16px -2px var(--glow); }
 .j-area { position: relative; width: 100%; min-height: 320px; resize: vertical; background: none; border: 0; border-top: 1px solid var(--line); padding: 24px 0; font-size: 1.08rem; line-height: 1.7; font-family: var(--font-ui); }
 .j-area.serif { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.75; font-weight: var(--display-weight); font-variation-settings: var(--display-var); }
@@ -29,10 +29,13 @@
 .dots { display: flex; align-items: center; gap: 2px; }
 .dots .label { margin-right: 12px; min-width: 52px; }
 .dots button { width: 24px; height: 28px; display: grid; place-items: center; background: none; border: 0; padding: 0; }
-.dots button i { width: 10px; height: 10px; border-radius: 50%; border: 1.25px solid var(--line-strong); transition: all .22s var(--ease); }
-.dots button:hover i { border-color: var(--muted); transform: scale(1.2); }
+.dots button i { width: 10px; height: 10px; border-radius: 50%; border: 1.25px solid var(--line-strong); transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios), box-shadow var(--d-mid) var(--ios), transform var(--d-mid) var(--spring); }
+@media (hover: hover) { .dots button:hover i { border-color: var(--muted); transform: scale(1.2); } }
+.dots button.on i { transform: scale(1.12); }
 .dots button.on i { background: var(--c); border-color: var(--c); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--c) 65%, transparent); }
-.saved { margin-left: auto; font-size: .72rem; letter-spacing: var(--label-tracking); text-transform: var(--label-transform); color: var(--muted); }
+.j-words { margin-left: auto; font-size: .72rem; letter-spacing: var(--label-tracking); text-transform: var(--label-transform); color: var(--muted); }
+.saved:empty { display: none; }
+.saved { animation: in-fade var(--d-mid) ease;  font-size: .72rem; letter-spacing: var(--label-tracking); text-transform: var(--label-transform); color: var(--muted); }
 
 /* weekly */
 .w-field { margin-top: 32px; }
@@ -52,7 +55,7 @@
 .arch button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; }
 .arch-top { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
 .arch-date { font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--display-weight); transition: color .2s; }
-.arch button:hover .arch-date { color: var(--accent); }
+@media (hover: hover) { .arch button:hover .arch-date { color: var(--accent); } }
 .arch-snip { color: var(--muted); font-size: .92rem; line-height: 1.6; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .arch-full { white-space: pre-wrap; margin-top: 12px; line-height: 1.75; font-size: .98rem; padding-left: 16px; border-left: 2px solid var(--glow); }
 .j-empty { padding: 32px 0; text-align: center; color: var(--muted); font-family: var(--font-display); font-style: var(--em-style); font-size: 1.25rem; }
@@ -78,3 +81,7 @@
 .list-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .j-area, .w-field textarea { overflow-wrap: anywhere; }
 .arch button { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+
+/* a new conversation row slides in at the top */
+.list-row.j-new { animation: swap-in var(--d-mid) var(--ios); }
+.arch-full { margin-bottom: 2px; }

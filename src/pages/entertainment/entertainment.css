@@ -95,9 +95,12 @@
 
 
 /* ---- Entertainment shell: tablist ---- */
-.en-tabs { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 4px; margin: 4px 0 20px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg) 92%, var(--text) 4%); backdrop-filter: blur(10px); }
+.en-tabs { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 4px; margin: 4px 0 20px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg) 96%, var(--text) 4%); }
 .en-tabs button { min-height: 44px; min-width: 0; padding: 0 6px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: inherit; font-size: .86rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.en-tabs button.on { background: var(--btn-bg); color: var(--btn-ink); font-weight: 600; }
+.en-tabs button.on { background: transparent; color: var(--btn-ink); font-weight: 600; }
+.en-tabs button { position: relative; z-index: 1; }
+/* the chosen tab's pill glides between tabs (useThumb) */
+.en-tabs .mo-thumb { position: absolute; left: 0; top: 0; width: var(--thumb-w, 0); height: var(--thumb-h, 0); opacity: var(--thumb-o, 0); transform: translate3d(var(--thumb-x, 0), var(--thumb-y, 0), 0); border-radius: var(--r-pill); background: var(--btn-bg); transition: transform var(--d-slow) var(--ios), width var(--d-slow) var(--ios), opacity var(--d-fast) ease; pointer-events: none; }
 .en-tabs button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .en-panel { min-width: 0; }
 .en-add { margin-top: 0; margin-bottom: 20px; }
@@ -105,3 +108,12 @@
 /* The shell grid track is minmax(auto, 1fr): wide scroll rows inside would stretch .main/.page past the viewport. Let the track shrink. */
 .main:has(.en-tabs), .page:has(.en-tabs) { min-width: 0; max-width: 100%; }
 .page:has(.en-tabs) > * { min-width: 0; }
+
+/* motion: rows fold away (flip-exit) instead of vanishing; skeleton rows while loading; in-page push for a channel / course */
+.en-item.flip-exit, .ch-vid.flip-exit, .en-card.flip-exit, .ch-card.flip-exit { animation: en-fold var(--d-mid) var(--ios) forwards; overflow: hidden; pointer-events: none; }
+@keyframes en-fold { 0% { opacity: 1; max-height: 400px; } 45% { opacity: 0; transform: scale(.97); max-height: 400px; } 100% { opacity: 0; transform: scale(.97); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -10px; border-width: 0; } }
+.en-push { animation: en-push var(--d-slow) var(--ios) both; }
+.en-pop { animation: en-pop var(--d-slow) var(--ios) both; }
+@keyframes en-push { from { opacity: 0; transform: translate3d(40px, 0, 0); } }
+@keyframes en-pop { from { opacity: 0; transform: translate3d(-40px, 0, 0); } }
+@media (hover: none) { .en-chips button:hover { background: none; } }

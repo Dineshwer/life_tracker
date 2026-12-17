@@ -17,7 +17,7 @@ export default function OnePanel({ style }: { style?: React.CSSProperties }) {
   return (
     <>
       <SectionHeader label="The one" right={<Link to="/one" className="one-link">All 8 →</Link>} />
-      <div className="card one-panel rise" style={style}>
+      <div className="card one-panel enter" style={style}>
         <div className="one-panel-main">
           {done ? (
             <>

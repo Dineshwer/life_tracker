@@ -1,4 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import { Num, Swap } from '../../components/motion';
+import { DUR, reduceMotion, useAfterFirstFrame } from '../../lib/motion';
 import { Link } from 'react-router-dom';
 import { Button, Sheet } from '../../components/ui';
 import { toast } from '../../components/Toast';
@@ -27,6 +29,7 @@ export function PartnerCard({ date, style }: { date: ISODate; style?: CSSPropert
   const put = useCouple((s) => s.put);
   const duo = useDuo();
   const [cheerOpen, setCheerOpen] = useState(false);
+  const drawn = useAfterFirstFrame();
 
   const day = useMemo(() => (partner ? dayResult(partner.habits, partner.habitLogs, date) : null), [partner, date]);
   const ticked = useMemo(() => {
@@ -53,25 +56,25 @@ export function PartnerCard({ date, style }: { date: ISODate; style?: CSSPropert
   };
 
   return (
-    <section className="card pc rise" style={style} aria-label={`${partner.name} today`} data-testid="partner-card">
+    <section className="card pc enter" style={style} aria-label={`${partner.name} today`} data-testid="partner-card">
       <div className="pc-top">
         <div className="pc-who">
           <span className="label">Your partner</span>
           <h2 className="display pc-name">{partner.name}</h2>
         </div>
-        <span className={`pc-badge pc-${day.kind}`} data-testid="partner-badge">{KIND_LABEL[day.kind]}</span>
+        <Swap k={day.kind} as="span" className={`pc-badge pc-${day.kind}`}><span data-testid="partner-badge">{KIND_LABEL[day.kind]}</span></Swap>
       </div>
 
       <div className="pc-row">
         <div className="pc-ring" role="img" aria-label={`${day.done} of ${day.due} habits done`} data-testid="partner-ring">
           <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
             <circle cx="32" cy="32" r={R} className="pc-track" />
-            <circle cx="32" cy="32" r={R} className="pc-fill" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 32 32)" />
+            <circle cx="32" cy="32" r={R} className="pc-fill" strokeDasharray={C} strokeDashoffset={drawn ? C * (1 - pct) : C} transform="rotate(-90 32 32)" />
           </svg>
-          <span className="display pc-n">{day.done}<small>/{day.due}</small></span>
+          <span className="display pc-n"><Num value={day.done} /><small>/{day.due}</small></span>
         </div>
         <Link to="/together" className="pc-streak" aria-label={`Duo streak ${streak} days. Open Together`} data-testid="duo-streak">
-          <span className="display pc-streak-n">{streak}</span>
+          <span className="display pc-streak-n"><Num value={streak} /></span>
           <span className="pc-streak-l">day duo streak</span>
         </Link>
         <dl className="pc-facts">
@@ -121,15 +124,25 @@ export function CheersBanner() {
   const put = useCouple((s) => s.put);
   const cheers = useItems<Cheer>('cheers');
   const unseen = useMemo(() => cheers.filter((c) => c.data.to === owner && !c.data.seenAt).sort((a, b) => (a.data.at ?? '').localeCompare(b.data.at ?? '')), [cheers, owner]);
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
   if (!partner || !unseen.length) return null;
+  // a dismissed cheer slides away and gives its space back first, so the cards below glide up instead of jumping
+  const dismiss = (c: (typeof unseen)[number]) => {
+    const save = () => put('cheers', c.id, { ...c.data, seenAt: new Date().toISOString() });
+    if (reduceMotion()) { save(); return; }
+    setLeaving((s) => new Set(s).add(c.id));
+    window.setTimeout(save, DUR.mid);
+  };
   return (
     <div className="cheers" aria-live="polite">
       {unseen.map((c) => (
-        <div className="t-banner cheer-banner" key={c.id} data-testid="cheer-banner">
+        <div className={`t-banner-wrap${leaving.has(c.id) ? ' gone' : ''}`} key={c.id}><div>
+        <div className="t-banner cheer-banner" data-testid="cheer-banner">
           <span className="t-banner-txt"><span className="label">Cheer</span><span><strong>{partner.name}:</strong> {c.data.text}</span></span>
           <button type="button" className="t-banner-x" aria-label={`Dismiss the cheer from ${partner.name}`}
-            onClick={() => put('cheers', c.id, { ...c.data, seenAt: new Date().toISOString() })}>Dismiss</button>
+            onClick={() => dismiss(c)}>Dismiss</button>
         </div>
+        </div></div>
       ))}
     </div>
   );
@@ -143,7 +156,7 @@ export function EveningNudge({ show }: { show: boolean }) {
     <div className="t-banner nudge" role="status" data-testid="nudge">
       <span className="t-banner-txt"><span className="label">It's getting late</span>
         <span>You haven't logged anything today.{partner ? ` ${partner.name} is counting on the duo streak.` : ''}</span></span>
-      <a className="t-banner-x" href="#habits-due" onClick={(e) => { e.preventDefault(); document.getElementById('habits-due')?.scrollIntoView({ block: 'start' }); }}>Log one</a>
+      <a className="t-banner-x" href="#habits-due" onClick={(e) => { e.preventDefault(); document.getElementById('habits-due')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); }}>Log one</a>
     </div>
   );
 }
@@ -171,16 +184,16 @@ export function CoupleTiles({ date, style }: { date: ISODate; style?: CSSPropert
   };
   const pct = day.due ? Math.round((day.done / day.due) * 100) : 0;
   return (
-    <section className="ct rise" style={style} aria-label="You and your partner" data-testid="couple-tiles">
+    <section className="ct enter" style={style} aria-label="You and your partner" data-testid="couple-tiles">
       <div className="ct-grid">
         <Link to="/together" className="card ct-tile" data-testid="duo-streak">
           <span className="label">Duo streak</span>
-          <span className="display ct-big">{duo.duo.streak}<small> days</small></span>
+          <span className="display ct-big"><Num value={duo.duo.streak} /><small> days</small></span>
           <span className="ct-sub">You: {KIND_LABEL[me].toLowerCase()} · {partner.name}: {KIND_LABEL[day.kind].toLowerCase()}</span>
         </Link>
         <Link to="/together" className="card ct-tile" data-testid="partner-day">
           <span className="label">{partner.name} today</span>
-          <span className="display ct-big">{day.done}<small>/{day.due}</small></span>
+          <span className="display ct-big"><Num value={day.done} /><small>/{day.due}</small></span>
           <span className="ct-sub">{pct}% done{mood ? ` · feeling ${MOOD_WORDS[mood.mood].toLowerCase()}` : ''}</span>
         </Link>
         <Link to="/together" className="card ct-tile" data-testid="duel-tile">

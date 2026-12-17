@@ -12,7 +12,7 @@ export function AddPlaylist({ onAdd, onCancel }: { onAdd: (url: string, title: s
     if (!onAdd(url, name, topic, topic === 'fin' ? sub : undefined)) setErr('That does not look like a YouTube playlist link.');
   }
   return (
-    <form className="cr-form card" onSubmit={submit} aria-label="Add a playlist" noValidate>
+    <form className="cr-form card mo-swap" onSubmit={submit} aria-label="Add a playlist" noValidate>
       <h3 className="cr-form-title">Add a playlist</h3>
       <Field label="Playlist link"><input value={url} onChange={(e) => { setUrl(e.target.value); setErr(''); }} inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder="youtube.com/playlist?list=…" aria-invalid={!!err} /></Field>
       <Field label="Name"><input value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="What you call it" /></Field>

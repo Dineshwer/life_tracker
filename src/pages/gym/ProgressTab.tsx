@@ -19,7 +19,7 @@ export default function ProgressTab() {
       {board.length === 0 ? <div className="gym-empty">Log a few sets and your bests will gather here.</div> : (
         <div className="gym-prs">
           {board.map((b, i) => (
-            <button key={`${b.exercise}|${b.unit}`} onClick={() => setKey(`${norm(b.exercise)}|${b.unit}`)} className={`card gym-pr-card gym-rise ${row === b ? 'sel' : ''}`} style={{ ['--d' as string]: `${i * 40}ms` }}>
+            <button key={`${b.exercise}|${b.unit}`} onClick={() => setKey(`${norm(b.exercise)}|${b.unit}`)} className={`card gym-pr-card enter ${row === b ? 'sel' : ''}`} style={{ ['--i' as string]: i }}>
               <span className="label gym-pr-name">{b.exercise}</span>
               <span className="display gym-pr-num">{num(b.value)}<span className="gym-pr-u">{unitSuffix(b.unit)}</span></span>
               <span className="gym-pr-meta">{b.unit === 'kg' ? `× ${b.reps} reps · ` : ''}{shortDate(b.date)}</span>

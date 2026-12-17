@@ -8,6 +8,7 @@ import { haptic } from '../../lib/haptic';
 import { sectionOf, useMePages, useSections, type Section, type SectionId } from '../../lib/nav';
 import { IconCharacter, IconGym, IconJournal, IconSettings, IconTasks, IconToday, IconTogether } from '../icons';
 import { Button, Field, Sheet } from '../ui';
+import { useThumb } from '../motion';
 import { toast } from '../Toast';
 import { CheerSheet } from '../../pages/today/Partner';
 import type { Cheer } from '../../couple/items';
@@ -45,7 +46,7 @@ export function useQuickAction() {
   const nav = useNavigate();
   const [open, setOpen] = useState<Quick>(null);
   const run = (id: SectionId) => {
-    haptic(18);
+    haptic('tap');
     if (id === 'today') nav('/today?checkin=1');
     else if (id === 'gym') nav('/gym');
     else if (id === 'mind') { nav('/journal'); window.setTimeout(() => (document.querySelector('textarea[aria-label="Journal entry"]') as HTMLTextAreaElement | null)?.focus(), 350); }
@@ -86,18 +87,20 @@ export function QuickSheets({ open, close }: { open: Quick; close: () => void })
 export function BottomBar({ hidden, onQuick }: { hidden: boolean; onQuick: (id: SectionId) => void }) {
   const sections = useSections(); const loc = useLocation(); const cur = sectionOf(loc.pathname);
   const badges = useBadges();
+  const curIdx = sections.findIndex((s) => s.id === cur);
   const timer = useRef<number>(); const fired = useRef(false);
   const start = (id: SectionId) => { fired.current = false; window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { fired.current = true; onQuick(id); }, 480); };
   const stop = () => window.clearTimeout(timer.current);
   return (
     <nav className={`tabbar${hidden ? ' hide' : ''}`} style={{ ['--n' as string]: sections.length }} aria-label="Sections">
+      <span className={`tab-pill${curIdx < 0 ? ' off' : ''}`} style={{ ['--i' as string]: Math.max(0, curIdx) }} aria-hidden />
       {sections.map((s) => {
         const Icon = SECTION_ICON[s.id]; const b = badges[s.id];
         return (
           <NavLink key={s.id} to={s.pages[0].to} className={() => `tab${cur === s.id ? ' on' : ''}`} aria-label={`${s.label}. Hold: ${QUICK[s.id]}`}
             onPointerDown={() => start(s.id)} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}
-            onClick={(e) => { if (fired.current) { e.preventDefault(); fired.current = false; return; } if (cur !== s.id) haptic(); }}>
-            <span className="tab-ic"><Icon size={21} />{b === 'dot' ? <i className="tab-dot" aria-label="new" /> : b ? <i className="tab-n">{b > 99 ? '99+' : b}</i> : null}</span>
+            onClick={(e) => { if (fired.current) { e.preventDefault(); fired.current = false; return; } }}>
+            <span className="tab-ic"><Icon size={21} />{b === 'dot' ? <i className="tab-dot" aria-label="new" /> : b ? <i className="tab-n" key={b}>{b > 99 ? '99+' : b}</i> : null}</span>
             <span>{s.label}</span>
           </NavLink>
         );
@@ -112,11 +115,17 @@ export function TopBar() {
   const name = useStore((s) => s.settings.name);
   const cur = sectionOf(loc.pathname);
   const pages: { to: string; label: string }[] = cur === 'me' ? me : (sections.find((s) => s.id === cur)?.pages ?? []);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const active = pages.findIndex((p) => p.to === loc.pathname);
+  useThumb(tabsRef, active);
+  // keep the chosen page tab in view when the row scrolls sideways
+  useEffect(() => { tabsRef.current?.querySelector<HTMLElement>('.topbar-tab.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }); }, [loc.pathname]);
   return (
     <div className="topbar">
       {pages.length > 1 ? (
-        <div className="topbar-tabs" role="tablist" aria-label="Pages in this section" data-noswipe>
-          {pages.map((p) => <NavLink key={p.to} to={p.to} role="tab" className={({ isActive }) => `topbar-tab${isActive ? ' on' : ''}`}>{p.label}</NavLink>)}
+        <div className="topbar-tabs mo-swap" key={cur ?? 'none'} ref={tabsRef} role="tablist" aria-label="Pages in this section" data-noswipe>
+          <span className="mo-thumb" aria-hidden />
+          {pages.map((p) => <NavLink key={p.to} to={p.to} role="tab" data-thumb className={({ isActive }) => `topbar-tab${isActive ? ' on' : ''}`}>{p.label}</NavLink>)}
         </div>
       ) : <span />}
       <div className="topbar-ic">

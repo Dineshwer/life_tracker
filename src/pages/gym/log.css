@@ -10,18 +10,19 @@
 .acc-group { display: grid; gap: 8px; }
 .acc-group-h { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 2px 0; }
 .acc { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.acc-row { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; transition: border-color .18s var(--ease); }
+.acc-row { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; transition: border-color var(--d-mid) var(--ios); }
 .acc-row.open { border-color: var(--body); }
 .acc-h { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 18px; gap: 14px; align-items: center; background: none; border: 0; padding: 14px 16px; text-align: left; }
 .acc-main { display: grid; gap: 2px; min-width: 0; }
 .acc-name { font-size: 1rem; font-weight: 600; }
 .acc-sub { color: var(--muted); font-size: .78rem; }
 .acc-n { color: var(--muted); font-size: .82rem; }
-.acc-chev { color: var(--muted); text-align: right; }
+.acc-chev { color: var(--muted); text-align: right; font-size: 1.1rem; line-height: 1; justify-self: end; transition: rotate var(--d-slow) var(--ios); }
+.acc-row.open .acc-chev, .cy-row.open .cy-chev { rotate: 135deg; }
 .acc-row.done .acc-name { color: var(--muted); }
 .acc-row.skipped .acc-name { text-decoration: line-through; color: var(--faint); }
 .acc-body { padding: 4px 16px 18px; }
-.lg-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: .72rem; color: var(--muted); }
+.lg-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: .72rem; color: var(--muted); transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios), color var(--d-mid) ease; }
 .acc-row.done .lg-dot { background: var(--body); border-color: var(--body); color: var(--accent-ink); }
 .acc-row.open .lg-dot { border-color: var(--body); color: var(--body); }
 .acc-row.done.open .lg-dot { color: var(--accent-ink); }
@@ -36,7 +37,8 @@
 .lg-target { color: var(--muted); font-size: .88rem; }
 .lg-inputs { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .lg-stepper { display: flex; align-items: center; gap: 6px; }
-.lg-stepper button { width: 36px; height: 40px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: none; font-size: 1.1rem; }
+.lg-stepper button { width: 36px; height: 40px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: none; font-size: 1.1rem; touch-action: manipulation; }
+.lg-stepper input { font-variant-numeric: tabular-nums; }
 .lg-stepper input { width: 64px; height: 40px; text-align: center; background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line-strong); border-radius: var(--r-control); font-family: var(--font-mono); font-size: 1.05rem; }
 .lg-stepper input:focus { outline: none; border-color: var(--body); }
 .lg-log { min-width: 76px; }
@@ -74,7 +76,7 @@
 .rot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .rot-picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
 .rot-opt { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control); background: none; }
-.rot-opt:hover:not(:disabled) { border-color: var(--body); }
+@media (hover: hover) { .rot-opt:hover:not(:disabled) { border-color: var(--body); } }
 .rot-opt.on { border-color: var(--body); background: color-mix(in srgb, var(--body) 7%, transparent); }
 .rot-opt:disabled { opacity: .45; cursor: not-allowed; }
 .rot-opt-main { display: grid; gap: 2px; min-width: 0; }
@@ -84,7 +86,8 @@
 .rot-tag { font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); }
 .rot-tag.warn { border-color: var(--danger, #c0766a); color: var(--danger, #c0766a); }
 .rot-meter { height: 3px; background: var(--line); border-radius: 2px; margin: 4px 2px 0; overflow: hidden; }
-.rot-meter i { display: block; height: 100%; background: color-mix(in srgb, var(--body) 70%, transparent); }
+.rot-meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(var(--p, 0)); background: color-mix(in srgb, var(--body) 70%, transparent); animation: meter-in var(--d-slow) var(--ios) both; }
+@keyframes meter-in { from { transform: scaleX(0); } }
 .rot-meter i.warn { background: var(--danger, #c0766a); }
 
 /* ---------- Plan B: rep total ---------- */
@@ -93,10 +96,12 @@
 .tot-num .display { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .tot-of { color: var(--muted); font-size: .9rem; }
 .tot-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 10px 0 12px; }
-.tot-bar i { display: block; height: 100%; background: var(--body); transition: width .3s var(--ease); }
+.tot-bar i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(var(--p, 0)); background: var(--body); transition: transform .6s var(--ios); }
 .tot-timer { display: flex; align-items: center; gap: 10px; }
 .tot-clock { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.tot-clock.zero { color: var(--danger, #c0766a); }
+.tot-clock.zero { color: var(--danger, #c0766a); animation: clock-zero .9s var(--spring) 2; }
+@keyframes clock-zero { 0%, 100% { scale: 1; } 40% { scale: 1.18; } }
+.tot-timer .gym-btn { min-width: 108px; }
 
 /* ---------- minimal day, tendon block, skill add-on ---------- */
 .lg-minimal { padding: 20px; display: grid; gap: 12px; }
@@ -109,3 +114,10 @@
 .lg-skill-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-control); }
 .lg-skill-main { display: grid; gap: 2px; min-width: 0; }
 .lg-skill-gate { font-size: .74rem; }
+
+/* a set that was just logged settles in ("it saved"); the next entry row slides up into place */
+.lg-set.done.fresh { animation: set-saved var(--d-slow) var(--ios); }
+@keyframes set-saved { from { opacity: 0; transform: scale(.97); background: color-mix(in srgb, var(--body) 16%, transparent); } }
+.lg-set.now { animation: swap-in var(--d-mid) var(--ios) both; }
+.lg-sets > li { transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios); }
+@media (prefers-reduced-motion: reduce) { .lg-set.done.fresh, .lg-set.now, .rot-meter i, .tot-clock.zero { animation: none; } }

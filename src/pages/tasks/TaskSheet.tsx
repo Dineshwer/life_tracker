@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useThumb } from '../../components/motion';
+import { DUR, useFlip, useListPresence } from '../../lib/motion';
 import type { Stat, Task, TaskContext } from '../../types';
 import { Button, Field, Sheet } from '../../components/ui';
 import { toast } from '../../components/Toast';
@@ -59,6 +61,19 @@ function Form({ task, onClose, defaults }: { task: Task | null; onClose: () => v
     onClose();
   };
 
+  // a new task focuses its title once the sheet has slid up (the keyboard opening mid-slide makes the page jump)
+  const titleRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (task) return;
+    const t = window.setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest('form')) titleRef.current?.focus({ preventScroll: true }); }, DUR.slow);
+    return () => window.clearTimeout(t);
+  }, [task]);
+  const effortRef = useRef<HTMLDivElement>(null);
+  useThumb(effortRef, effort - 1);
+  const subsRef = useRef<HTMLDivElement>(null);
+  const subItems = useListPresence(subs, (x) => x.id);
+  useFlip(subsRef, subItems.map((x) => x.key).join());
+
   const del = () => {
     if (!task) return;
     const gone = [task, ...existingSubs];
@@ -72,7 +87,7 @@ function Form({ task, onClose, defaults }: { task: Task | null; onClose: () => v
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!task} /></Field>
+      <Field label="Title"><input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <div className="tk-form-row">
         <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Context">
@@ -85,9 +100,10 @@ function Form({ task, onClose, defaults }: { task: Task | null; onClose: () => v
 
       <div className="field">
         <span className="label">Effort</span>
-        <div className="tk-opts" role="group" aria-label="Effort">
+        <div className="tk-opts" role="group" aria-label="Effort" ref={effortRef}>
+          <span className="mo-thumb tk-opts-thumb" aria-hidden />
           {([1, 2, 3] as const).map((n) => (
-            <button type="button" key={n} className={effort === n ? 'on' : ''} onClick={() => setEffort(n)}>{n} · {TASK_XP[n]} XP</button>
+            <button type="button" key={n} data-thumb className={effort === n ? 'on' : ''} onClick={() => setEffort(n)}>{n} · {TASK_XP[n]} XP</button>
           ))}
         </div>
       </div>
@@ -119,12 +135,16 @@ function Form({ task, onClose, defaults }: { task: Task | null; onClose: () => v
 
       <div className="field">
         <span className="label">Subtasks</span>
-        {subs.map((s) => (
-          <div className="tk-sub-edit" key={s.id}>
-            <span>{s.title}</span>
-            <Button type="button" variant="text" onClick={() => setSubs(subs.filter((x) => x.id !== s.id))}>Remove</Button>
+        <div ref={subsRef}>
+        {subItems.map(({ item: s, key, exiting }) => (
+          <div className={`mo-row${exiting ? ' flip-exit' : ''}`} key={key} data-flip={key} aria-hidden={exiting || undefined}>
+            <div className="tk-sub-edit">
+              <span>{s.title}</span>
+              <Button type="button" variant="text" onClick={() => setSubs(subs.filter((x) => x.id !== s.id))}>Remove</Button>
+            </div>
           </div>
         ))}
+        </div>
         <div className="tk-sub-add">
           <input value={subDraft} placeholder="Add a step" onChange={(e) => setSubDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />

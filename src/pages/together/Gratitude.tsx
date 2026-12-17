@@ -6,6 +6,7 @@ import { Button } from '../../components/ui';
 import { toast } from '../../components/Toast';
 import { Section } from './common';
 import { first, relDay, type Ctx } from './util';
+import { Swap } from '../../components/motion';
 
 export default function Gratitude({ c }: { c: Ctx }) {
   const notes = useItems<GratitudeNote>('gratitude');
@@ -30,6 +31,7 @@ export default function Gratitude({ c }: { c: Ctx }) {
       <div className="tg-two">
         <div className="card tg-grat">
           <span className="label">Today, to {pn}</span>
+          <Swap k={editing ? 'edit' : 'view'}>
           {editing ? (
             <form className="tg-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <textarea className="tg-textarea" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={400} aria-label={`Gratitude note to ${pn}`} placeholder={`One thing you are grateful to ${pn} for today`} />
@@ -41,6 +43,7 @@ export default function Gratitude({ c }: { c: Ctx }) {
               <Button variant="text" onClick={() => setEditing(true)}>Edit</Button>
             </div>
           )}
+          </Swap>
         </div>
         <div className="card tg-grat tg-grat-in" data-testid="gratitude-partner">
           <span className="label">From {pn}</span>

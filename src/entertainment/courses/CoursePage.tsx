@@ -55,7 +55,7 @@ export function CoursePage({ course: c, onBack }: { course: CourseView; onBack: 
       <div className="cr-meta">{[c.by, topicLabel(c), total ? `${total} lectures` : ''].filter(Boolean).join(' · ')}</div>
       {prog && (
         <div className="cr-prog">
-          <div className="cr-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}><i style={{ width: `${pct * 100}%` }} /></div>
+          <div className="cr-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}><i style={{ transform: `scaleX(${pct})` }} /></div>
           <div className="cr-status">{prog.done} of {prog.total} watched</div>
         </div>
       )}

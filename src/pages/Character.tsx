@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { Defer, Num } from '../components/motion';
 import { useStore } from '../store';
 import { SkinEmblem } from '../components/emblems';
 import { useEmblemData } from '../components/emblems/useEmblemData';
@@ -28,6 +29,7 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
+import { DUR } from '../lib/motion';
 const Avatar3D = lazy(() => import('../components/avatar/Avatar3D'));
 
 /** first level of the band after `band`, from lib/titles */
@@ -91,9 +93,9 @@ export default function Character() {
 
   return (
     <Page title="Character" kicker={`${total.toLocaleString()} total XP`}>
-      <section className="card ch-hero rise" style={{ ['--i' as string]: 0 }}>
+      <section className="card ch-hero enter" style={{ ['--i' as string]: 0 }}>
         <div className="ch-tree">
-          <Suspense fallback={<div className="ch-emblem"><SkinEmblem /></div>}><Avatar3D className="ch-avatar" /></Suspense>
+          <Defer after={DUR.slow} fallback={<div className="ch-emblem"><SkinEmblem /></div>}><Suspense fallback={<div className="ch-emblem"><SkinEmblem /></div>}><Avatar3D className="ch-avatar" /></Suspense></Defer>
         </div>
         <div className="ch-id">
           <div className="label">{title} &middot; band {ed.band} of 5</div>
@@ -101,7 +103,7 @@ export default function Character() {
           <p className="ch-line">{line}</p>
           <div className="ch-lvl">
             <div className="ch-next">
-              <div className="display ch-xp">{Math.round(o.into)}<small> / {o.need}</small></div>
+              <div className="display ch-xp"><Num value={Math.round(o.into)} /><small> / {o.need}</small></div>
               <div className="label">XP to level {o.level + 1}</div>
               <Bar pct={o.pct} height={5} />
             </div>
@@ -125,18 +127,18 @@ export default function Character() {
         {STATS.map((s, i) => {
           const li = levelFromXP(by[s]); const color = `var(--${s})`;
           return (
-            <div className="card ch-stat rise" key={s} style={{ ['--c' as string]: color, ['--i' as string]: i + 1 }}>
+            <div className="card ch-stat enter" key={s} style={{ ['--c' as string]: color, ['--i' as string]: i + 1 }}>
               <div className="label ch-nm"><i className="ch-dot" />{STAT_LABEL[s]}</div>
-              <div className="display ch-lv">{li.level}</div>
+              <div className="display ch-lv"><Num value={li.level} /></div>
               <Bar pct={li.pct} color={color} height={5} />
-              <div className="ch-nums">{Math.round(li.into)} / {li.need} XP</div>
+              <div className="ch-nums"><Num value={Math.round(li.into)} /> / {li.need} XP</div>
             </div>
           );
         })}
       </section>
 
       <div className="ch-cols">
-        <div className="rise" style={{ ['--i' as string]: 5 }}>
+        <div className="enter" style={{ ['--i' as string]: 5 }}>
           <SectionHeader label="Recent XP" right={`last ${recent.length}`} />
           {recent.length ? (
             <ul className="ch-led">
@@ -150,7 +152,7 @@ export default function Character() {
             </ul>
           ) : <p className="ch-empty">No XP yet. Complete a habit or task to begin the ledger.</p>}
         </div>
-        <div className="rise" style={{ ['--i' as string]: 6 }}>
+        <div className="enter" style={{ ['--i' as string]: 5 }}>
           <SectionHeader label="14 days" />
           <div className="card ch-sparkcard">
             <Spark values={series} />

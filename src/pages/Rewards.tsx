@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react';
+import { Num } from '../components/motion';
+import { DUR, useFlip, reduceMotion } from '../lib/motion';
 import { useStore, uid } from '../store';
 import type { Reward } from '../types';
 import { Bar, Button, Field, Page, SectionHeader, Sheet } from '../components/ui';
 import { IconCheck, IconPlus } from '../components/icons';
 import { overallXP } from '../lib/xp';
 import './rewards/rewards.css';
+
+/** Run after a row's leave animation; at once when motion is reduced. */
+const after = (fn: () => void) => { if (reduceMotion()) fn(); else window.setTimeout(fn, DUR.mid); };
 
 function Form({ reward, onClose }: { reward: Reward | null; onClose: () => void }) {
   const { upsert, remove } = useStore();
@@ -33,25 +38,30 @@ export default function Rewards() {
   const [open, setOpen] = useState(false);
   const lastClaim = useRef(0);
   // The claimed card leaves the list and the next one slides under the finger: a double tap must not claim two rewards.
-  const claimOnce = (id: string) => { const t = Date.now(); if (t - lastClaim.current < 700) return; lastClaim.current = t; claim(id); };
+  // the claimed card lifts away first, then moves to Claimed; the cards after it glide into its place (FLIP)
+  const [claiming, setClaiming] = useState<string | null>(null);
+  const claimOnce = (id: string) => { const t = Date.now(); if (t - lastClaim.current < 700) return; lastClaim.current = t; setClaiming(id); after(() => { claim(id); setClaiming(null); }); };
+  const wallRef = useRef<HTMLDivElement>(null);
   const edit = (r: Reward | null) => { setEditing(r); setOpen(true); };
 
   const pending = rewards.filter((r) => !r.claimedAt).sort((a, b) => a.cost - b.cost);
   const claimed = rewards.filter((r) => r.claimedAt);
 
   const nextUp = pending.find((r) => total < r.cost);
+  useFlip(wallRef, rewards.map((r) => `${r.id}:${r.claimedAt ? 1 : 0}`).join());
   const R = 30, C = 2 * Math.PI * R;
 
   return (
     <Page title="Rewards" kicker="Earned, then enjoyed" actions={<Button variant="ghost" onClick={() => edit(null)}><IconPlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />Add</Button>}>
-      <section className="card rw-head rw-rise-in" style={{ ['--i' as string]: 0 }}>
+      <section className="card rw-head enter" style={{ ['--i' as string]: 0 }}>
         <div>
           <div className="label">Total XP banked</div>
-          <div className="display rw-big">{total.toLocaleString()}</div>
+          <div className="display rw-big"><Num value={total} format={(n) => n.toLocaleString()} /></div>
         </div>
-        <p className="display rw-sub">{nextUp ? <>{(nextUp.cost - total).toLocaleString()} XP from <em>{nextUp.title}</em>.</> : pending.length ? 'Everything on the wall is yours to claim.' : 'The wall is bare. Hang something worth chasing.'}</p>
+        <p className="display rw-sub">{nextUp ? <><Num value={nextUp.cost - total} format={(n) => n.toLocaleString()} /> XP from <em>{nextUp.title}</em>.</> : pending.length ? 'Everything on the wall is yours to claim.' : 'The wall is bare. Hang something worth chasing.'}</p>
       </section>
 
+      <div className="rw-wall" ref={wallRef}>
       <SectionHeader label="To earn" right={pending.length} />
       {pending.length ? (
         <ul className="rw-grid">
@@ -60,7 +70,7 @@ export default function Rewards() {
             const pct = Math.min(1, total / r.cost);
             const state = ok ? 'open' : pct >= 0.5 ? 'almost' : 'locked';
             return (
-              <li className={`card rw-card rw-${state} rw-rise-in`} key={r.id} style={{ ['--i' as string]: 1 + Math.min(i, 8) }}>
+              <li className={`card rw-card rw-${state} enter${claiming === r.id ? ' rw-claiming' : ''}`} key={r.id} data-flip={r.id} style={{ ['--i' as string]: 1 + Math.min(i, 4) }}>
                 <div className="rw-top">
                   <div className="rw-arc" role="img" aria-label={`${Math.floor(pct * 100)} percent`}>
                     <svg viewBox="0 0 72 72">
@@ -88,7 +98,7 @@ export default function Rewards() {
           <SectionHeader label="Claimed" right={claimed.length} />
           <ul className="rw-grid">
             {claimed.map((r) => (
-              <li className="card rw-card rw-done" key={r.id}>
+              <li className="card rw-card rw-done" key={r.id} data-flip={r.id}>
                 <button className="display rw-title" onClick={() => edit(r)}>{r.title}</button>
                 <div className="rw-cost">{r.cost.toLocaleString()} XP &middot; {new Date(r.claimedAt!).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</div>
               </li>
@@ -96,6 +106,7 @@ export default function Rewards() {
           </ul>
         </>
       )}
+      </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={editing ? 'Edit reward' : 'New reward'}>
         {open && <Form key={editing?.id ?? 'new'} reward={editing} onClose={() => setOpen(false)} />}

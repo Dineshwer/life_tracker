@@ -7,18 +7,18 @@
 /* layer 1: the 1,000 = ten blocks */
 .rm-segs { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
 .rm-seg { position: relative; height: 22px; border-radius: calc(var(--r-control) * .6); background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
-.rm-seg i { position: absolute; inset: 0 auto 0 0; width: calc(var(--f) * 100%); background: var(--accent-2); transition: width .5s var(--ease); }
+.rm-seg i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f)); background: var(--accent-2); transition: transform .6s var(--ios); }
 .rm-seg.full { box-shadow: var(--bar-glow); color: var(--accent-2); }
 
 /* layer 2: the current 100 = ten cells of 10 */
 .rm-cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
 .rm-cell { position: relative; height: 14px; border-radius: calc(var(--r-control) * .45); background: color-mix(in srgb, var(--text) 9%, transparent); overflow: hidden; }
-.rm-cell i { position: absolute; inset: 0 auto 0 0; width: calc(var(--f) * 100%); background: var(--accent); transition: width .4s var(--ease); }
+.rm-cell i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f)); background: var(--accent); transition: transform .5s var(--ios); }
 .rm-cell.full { box-shadow: var(--bar-glow); color: var(--accent); }
 
 /* layer 3: the current 10 = ten dots */
 .rm-dots { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; justify-items: center; }
-.rm-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line-strong); transition: background .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease); }
+.rm-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line-strong); transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios), transform var(--d-mid) var(--spring); }
 .rm-dot.on { background: var(--discipline); border-color: var(--discipline); box-shadow: var(--ring-glow); transform: scale(1.08); --c: var(--discipline); }
 
 .rm-compact { gap: 12px; }
@@ -60,7 +60,12 @@
 .rj-block-range { font-size: .78rem; color: var(--muted); }
 .rj-block-state { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); }
 .rj-block-state.done { color: color-mix(in srgb, var(--accent-2) 72%, var(--text)); }
-.rj-chevron { width: 18px; text-align: center; color: var(--muted); font-size: 1.1rem; }
+.rj-chevron { width: 18px; text-align: center; color: var(--muted); font-size: 1.2rem; transition: transform var(--d-mid) var(--ios); }
+.rj-chevron.open { transform: rotate(90deg); }
+.rj-big, .rj-stat-v { font-variant-numeric: tabular-nums; }
+.rj-item.rj-new { animation: swap-in var(--d-slow) var(--ios); }
+.rj-item.flip-exit { animation: rj-fold var(--d-mid) var(--ios) forwards; overflow: hidden; pointer-events: none; }
+@keyframes rj-fold { 0% { opacity: 1; max-height: 240px; } 45% { opacity: 0; max-height: 240px; } 100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; } }
 
 .rj-list { list-style: none; margin: 0; padding: 0 6px 8px; }
 .rj-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: start; padding: 11px 12px; border-top: 1px solid var(--line); }
@@ -70,8 +75,8 @@
 .rj-note { font-style: var(--em-style); }
 .rj-date { font-size: .78rem; color: var(--muted); padding-top: 3px; white-space: nowrap; }
 .rj-del { background: none; border: 0; color: var(--muted); font-size: .76rem; padding: 3px 4px; opacity: 0; transition: opacity .15s var(--ease), color .15s var(--ease); }
-.rj-item:hover .rj-del, .rj-del:focus-visible { opacity: 1; }
-.rj-del:hover { color: var(--danger); }
+.rj-del:focus-visible { opacity: 1; }
+@media (hover: hover) { .rj-item:hover .rj-del { opacity: 1; } .rj-del:hover { color: var(--danger); } }
 @media (hover: none) { .rj-del { opacity: 1; } }
 @media (max-width: 520px) { .rj-item { grid-template-columns: auto minmax(0, 1fr) auto; } .rj-del { grid-column: 2 / -1; justify-self: start; padding-left: 0; } }
 .rj-meta { overflow-wrap: anywhere; }

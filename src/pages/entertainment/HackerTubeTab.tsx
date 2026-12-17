@@ -4,6 +4,13 @@ import { Button } from '../../components/ui';
 import { synced } from '../../lib/synced';
 import { Thumb } from '../../entertainment/ui/Thumb';
 import { usePlayer } from '../../entertainment/ui/player';
+import { SkelRows } from '../../entertainment/ui/Chips';
+import { Collapse } from '../../components/motion';
+import { toast } from '../../components/Toast';
+import { DUR, reduceMotion } from '../../lib/motion';
+
+/** Run after a row's leave animation; at once when motion is reduced. */
+const after = (fn: () => void) => { if (reduceMotion()) fn(); else window.setTimeout(fn, DUR.mid); };
 
 /* HackerTube's open dataset (https://hackertube.org/data, ODC-BY): 6,454 YouTube videos that Hacker News readers
    keep recommending, with topics, summaries and the reason HN likes each. It ships with the app as public/hackertube.json
@@ -57,10 +64,15 @@ export default function HackerTubeTab() {
 
   const toggle = (id: string) => { const next = topics.includes(id) ? topics.filter((t) => t !== id) : [...topics, id]; setTopics(next); save(KEY, next); };
   const setAll = (next: string[]) => { setTopics(next); save(KEY, next); };
-  const hide = (id: string) => { const next = [...hidden, id]; setHidden(next); save(HIDE, next.slice(-800)); };
+  const hideNow = (id: string) => { setHidden((h) => { const next = [...h, id]; save(HIDE, next.slice(-800)); return next; }); };
+  const unhide = (id: string) => { setHidden((h) => { const next = h.filter((x) => x !== id); save(HIDE, next.slice(-800)); return next; }); };
+  // a card you act on folds away first, then leaves the list (no jump of the cards below)
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const leave = (id: string, then: () => void) => { setLeaving((l) => [...l, id]); after(() => { then(); setLeaving((l) => l.filter((x) => x !== id)); }); };
+  const hide = (id: string, title: string) => leave(id, () => { hideNow(id); toast(`Hidden: ${title}`, { undo: () => unhide(id) }); });
 
   if (err) return <p className="en-empty">Could not load the HackerTube library. Check your connection and reload.</p>;
-  if (!data) return <p className="en-empty">Loading the HackerTube library…</p>;
+  if (!data) return <><p className="sr-only" role="status">Loading the HackerTube library…</p><SkelRows n={4} label="Loading the HackerTube library" /></>;
 
   return (
     <section className="en-feed-in">
@@ -73,7 +85,7 @@ export default function HackerTubeTab() {
         <button className="en-link" onClick={() => setOpen((o) => !o)}>{open ? 'Done' : 'Pick topics'}</button>
       </div>
 
-      {open && (
+      <Collapse open={open}>
         <div className="card en-topics">
           <div className="en-topics-bar">
             <button className="en-link" onClick={() => setAll(STARTER)}>My starter picks</button>
@@ -91,7 +103,7 @@ export default function HackerTubeTab() {
             </div>
           ))}
         </div>
-      )}
+      </Collapse>
 
       <div className="en-ht-tools">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles, channels, summaries" aria-label="Search the library" />
@@ -102,7 +114,7 @@ export default function HackerTubeTab() {
       {list.length === 0 && <p className="en-empty">Nothing matches. Pick more topics or clear the search.</p>}
       <ul className="en-feed-list">
         {list.slice(0, n).map((r) => (
-          <li className="en-card" key={r[VID]}>
+          <li className={`en-card${leaving.includes(r[VID]) ? ' flip-exit' : ''}`} key={r[VID]}>
             <Thumb ytId={r[VID]} title={r[TITLE]} onPlay={() => onPlay(r[VID], r[TITLE])} />
             <div className="en-card-body">
               <div className="en-title">{r[TITLE]}</div>
@@ -112,8 +124,8 @@ export default function HackerTubeTab() {
               {r[WHY] && <p className="en-why"><b>Why HN likes it:</b> {r[WHY]}</p>}
               <div className="en-actions en-card-act">
                 <Button variant="ghost" onClick={() => onPlay(r[VID], r[TITLE])}>Watch</Button>
-                <Button variant="text" onClick={() => addVideo(r[VID], r[TITLE], 'learn')}>Save for later</Button>
-                <Button variant="text" onClick={() => hide(r[VID])}>Not for me</Button>
+                <Button variant="text" onClick={() => leave(r[VID], () => { addVideo(r[VID], r[TITLE], 'learn'); toast(`Saved for later: ${r[TITLE]}`); })}>Save for later</Button>
+                <Button variant="text" onClick={() => hide(r[VID], r[TITLE])}>Not for me</Button>
               </div>
             </div>
           </li>

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { DUR, useAfterFirstFrame } from '../lib/motion';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { Bar, Sheet } from './ui';
@@ -38,11 +39,16 @@ function Body({ onClose }: { onClose: () => void }) {
   const balancedToday = useMemo(() => balancedDays(todayEv).length > 0, [todayEv]);
   const [, title] = titleFor(o.level);
   const toNext = Math.max(0, Math.ceil(o.need - o.into));
+  // the bars fill from empty once the sheet is up, and the 3D character loads after the slide (not during it)
+  const drawn = useAfterFirstFrame();
+  const [avatar, setAvatar] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setAvatar(true), DUR.slow); return () => window.clearTimeout(t); }, []);
+  const fill = (p: number) => (drawn ? p : 0);
 
   return (
     <div className="ss">
       <div className="ss-avatar">
-        <Suspense fallback={<SkinEmblem className="ss-emblem" />}><Avatar3D className="ss-3d" /></Suspense>
+        {avatar ? <Suspense fallback={<SkinEmblem className="ss-emblem" />}><div className="ss-3d-in"><Avatar3D className="ss-3d" /></div></Suspense> : <SkinEmblem className="ss-emblem" />}
       </div>
 
       <section className="ss-overall" aria-label="Overall level">
@@ -50,12 +56,12 @@ function Body({ onClose }: { onClose: () => void }) {
           <div><div className="label">Overall · {title}</div><div className="display ss-lv">Level {o.level}</div></div>
           <div className="ss-num"><span className="display">{fmt(o.into)}</span> / {fmt(o.need)} XP</div>
         </div>
-        <Bar pct={o.pct} height={6} />
+        <Bar pct={fill(o.pct)} height={6} />
         <p className="ss-sub"><strong>{fmt(toNext)} XP</strong> to Level {o.level + 1}</p>
 
         <div className="ss-balance">
           <div className="ss-row"><span className="label">Balance</span><span className="display ss-bal-n">{Math.round(o.balance * 100)}%</span></div>
-          <Bar pct={o.balance} height={4} color="var(--accent-2)" />
+          <Bar pct={fill(o.balance)} height={4} color="var(--accent-2)" />
           {o.lagging && <p className="ss-note" data-testid="ss-lagging"><i className="ss-dot" style={{ ['--c' as string]: `var(--${o.weakest})` }} />{STAT_LABEL[o.weakest]} is lagging. Raise it to speed up your overall level.</p>}
           {o.capped.length > 0 && <p className="ss-note">{o.capped.map((s) => STAT_LABEL[s]).join(' and ')} XP above {fmt(o.capLine)} counts half toward the overall level until {STAT_LABEL[o.weakest]} catches up.</p>}
           <p className="ss-note">Balanced days: <strong>{o.bonusDays}</strong> (+{BALANCE_BONUS} XP each, for XP in all four stats in one day). {balancedToday ? 'Today counts.' : 'Not yet today.'}</p>
@@ -75,7 +81,7 @@ function Body({ onClose }: { onClose: () => void }) {
                 <span className="label ss-name"><i className="ss-dot" />{STAT_LABEL[s]}{o.lagging && s === o.weakest ? <em className="ss-tag">lagging</em> : null}</span>
                 <span className="display ss-slv">Lv {li.level}</span>
               </div>
-              <Bar pct={li.pct} height={4} color={`var(--${s})`} />
+              <Bar pct={fill(li.pct)} height={4} color={`var(--${s})`} />
               <div className="ss-meta">
                 <span>{fmt(li.into)} / {fmt(li.need)} XP · <strong>{fmt(li.need - li.into)}</strong> to Lv {li.level + 1}</span>
                 <span>Today {gain > 0 ? `+${gain}` : '0'}{loss < 0 ? ` · ${loss} missed` : ''}</span>

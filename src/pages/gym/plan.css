@@ -2,7 +2,7 @@
 .cy { display: grid; gap: 14px; }
 .cy-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cy-switch button { text-align: left; display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
-.cy-switch button:hover { border-color: var(--line-strong); }
+@media (hover: hover) { .cy-switch button:hover { border-color: var(--line-strong); } }
 .cy-switch button.on { border-color: var(--body); background: color-mix(in srgb, var(--body) 8%, var(--card)); }
 .cy-switch-n { font-size: 1.4rem; line-height: 1.1; }
 .cy-switch-l { font-size: .8rem; color: var(--muted); line-height: 1.4; }
@@ -26,9 +26,11 @@
 .cy-tag.now { border-color: var(--body); color: color-mix(in srgb, var(--body) 75%, var(--text)); }
 .cy-tag.warn { border-color: var(--danger, #c0766a); color: color-mix(in srgb, var(--danger, #c0766a) 75%, var(--text)); }
 .cy-meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.cy-meter i { display: block; height: 100%; background: color-mix(in srgb, var(--body) 70%, transparent); }
+.cy-meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(var(--p, 0)); background: color-mix(in srgb, var(--body) 70%, transparent); animation: meter-in var(--d-slow) var(--ios) both; }
 .cy-meter i.warn { background: var(--danger, #c0766a); }
-.cy-chev { color: var(--muted); text-align: right; }
+.cy-chev { color: var(--muted); text-align: right; font-size: 1.1rem; line-height: 1; justify-self: end; transition: rotate var(--d-slow) var(--ios); }
+.cy-row { transition: border-color var(--d-mid) var(--ios); }
+.cy-body-in { display: grid; gap: 10px; }
 .cy-body { padding: 4px 16px 16px; display: grid; gap: 10px; }
 .cy-blurb { color: var(--muted); font-size: .85rem; }
 .cy-empty { color: var(--muted); font-size: .88rem; padding: 6px 0; }
@@ -57,7 +59,8 @@
 .cy-prog { display: grid; gap: 8px; }
 .cy-prog-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cy-prog-opts button { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; text-align: left; padding: 12px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-control); background: none; color: var(--text); font: inherit; cursor: pointer; }
-.cy-prog-opts button:hover { border-color: var(--line-strong); }
+@media (hover: hover) { .cy-prog-opts button:hover { border-color: var(--line-strong); } }
+.cy-prog-dot { transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios); }
 .cy-prog-opts button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .cy-prog-opts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cy-prog-dot { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 1.5px solid var(--line-strong); box-sizing: border-box; }
@@ -71,3 +74,5 @@
 
 /* Skills tab: a safety note under a ladder's goal */
 .skill-note { margin: 6px 0 2px; padding-left: 10px; border-left: 2px solid var(--accent-2); color: var(--muted); font-size: .8rem; line-height: 1.45; }
+@keyframes meter-in { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .cy-meter i { animation: none; } }

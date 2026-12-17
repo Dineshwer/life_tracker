@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DUR, lastTap, reduceMotion } from '../../lib/motion';
 import { useStore } from '../../store';
 import { useCouple, itemsOf } from '../../couple/store';
 import { duoStreak, type Rescue } from '../../couple/rules';
@@ -20,10 +21,10 @@ import './celebrate.css';
 const touch = { x: 0, y: 0, t: 0 };
 const RECENT_MS = 10_000;
 const recentlyTouched = () => Date.now() - touch.t < RECENT_MS;
-const origin = () => (Date.now() - touch.t < 1500 && touch.t ? { x: touch.x, y: touch.y } : { x: innerWidth / 2, y: 96 });
+const origin = () => lastTap() ?? { x: innerWidth / 2, y: 96 }; // the shared tap tracker in lib/motion
 /** QA: ?celebrate=…&hold=1 keeps a sample on screen (screenshots, contrast checks) until tapped */
 const held = (w: Win) => w.key.startsWith('qa:') && new URLSearchParams(location.search).has('hold');
-const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = reduceMotion;
 
 /* ---------------- detection wiring ---------------- */
 function useDetect() {
@@ -47,7 +48,8 @@ function useDetect() {
     };
     const unMine = useStore.subscribe((s, p) => {
       if (s.xp === p.xp && s.habitLogs === p.habitLogs && s.habits === p.habits && s.rejections === p.rejections && s.workouts === p.workouts && s.rewards === p.rewards) return;
-      if (!timer) timer = window.setTimeout(checkMine, 250);
+      // right after a tap the burst should land with the tick (next frame); otherwise wait a little so a burst of sync writes settles
+      if (!timer) timer = Date.now() - touch.t < 1500 ? requestAnimationFrame(() => requestAnimationFrame(checkMine)) : window.setTimeout(checkMine, 250);
     });
 
     // partner + duo: compared with what this phone already had (the couple cache persists), never on the first look
@@ -120,6 +122,20 @@ const ICON: Record<Win['kind'], string> = { levelup: '▲', allhabits: '✓', pr
 
 function Small({ w, done }: { w: Win; done: () => void }) {
   const [out, setOut] = useState(false);
+  // swipe the card up to dismiss it (like a phone notification)
+  const card = useRef<HTMLDivElement>(null);
+  const drag = useRef({ y0: 0, dy: 0, on: false });
+  const onStart = (e: React.TouchEvent) => { drag.current = { y0: e.touches[0].clientY, dy: 0, on: true }; };
+  const onMove = (e: React.TouchEvent) => {
+    const d = drag.current; if (!d.on || !card.current) return;
+    d.dy = Math.min(0, e.touches[0].clientY - d.y0) + Math.max(0, e.touches[0].clientY - d.y0) * 0.15;
+    card.current.style.transform = `translate3d(0, ${d.dy}px, 0)`; card.current.style.transition = 'none';
+  };
+  const onEnd = () => {
+    const d = drag.current; d.on = false; if (!card.current) return;
+    card.current.style.transition = `transform ${DUR.mid}ms cubic-bezier(.32,.72,0,1)`;
+    if (d.dy < -28) { card.current.style.transform = 'translate3d(0, -140%, 0)'; window.setTimeout(done, DUR.mid - 40); } else card.current.style.transform = '';
+  };
   const [o] = useState(origin);
   const calm = reduced();
   useEffect(() => {
@@ -131,7 +147,8 @@ function Small({ w, done }: { w: Win; done: () => void }) {
   return (
     <>
       {!calm && <Burst x={w.who ? innerWidth / 2 : o.x} y={w.who ? 70 : o.y} n={w.who ? 14 : 28} spread={w.who ? 90 : 130} />}
-      <div className={`cel-card${w.who ? ' cel-partner' : ''}${out ? ' cel-out' : ''}${calm ? ' cel-calm' : ''}`} role="status" aria-live="polite" data-testid="celebration" data-kind={w.kind} onClick={() => setOut(true)}>
+      <div ref={card} className={`cel-card${w.who ? ' cel-partner' : ''}${out ? ' cel-out' : ''}${calm ? ' cel-calm' : ''}`} role="status" aria-live="polite" data-testid="celebration" data-kind={w.kind} onClick={() => setOut(true)}
+        onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}>
         <span className="cel-icon" aria-hidden="true">{ICON[w.kind]}</span>
         <span className="cel-text"><b>{w.title}</b><span>{w.line}</span></span>
       </div>
@@ -163,9 +180,12 @@ export default function Celebrations() {
   const w = useQ((s) => s.queue[0]);
   useEffect(() => {
     if (!w) return;
-    haptic(w.big ? 30 : 12);
+    if (!w.who) haptic(w.big ? 'big' : 'done'); // only your own wins buzz; partner and duo wins arrive by sync
     playSound(w.big ? 'big' : w.who ? 'cheer' : 'success');
   }, [w]);
-  if (!w) return null;
-  return w.big ? <Big key={w.key} w={w} done={next} /> : <Small key={w.key} w={w} done={next} />;
+  // a short breath between queued wins, so two never run into each other
+  const [gap, setGap] = useState(false);
+  const advance = useMemo(() => () => { next(); if (useQ.getState().queue.length) { setGap(true); window.setTimeout(() => setGap(false), 140); } }, []);
+  if (!w || gap) return null;
+  return w.big ? <Big key={w.key} w={w} done={advance} /> : <Small key={w.key} w={w} done={advance} />;
 }

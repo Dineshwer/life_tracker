@@ -1,6 +1,6 @@
 /* bottom bar: the five sections in your order */
-.tabbar { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); transition: transform .22s var(--ease), opacity .22s; }
-.tabbar.hide { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+.tabbar { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); transition: transform var(--d-mid) var(--ios); }
+.tabbar.hide { transform: translate3d(0, calc(100% + 24px), 0); pointer-events: none; transition-duration: var(--d-slow); }
 .tab { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; min-height: 52px; align-content: center; }
 .tab-ic { position: relative; display: grid; place-items: center; }
 .tab-dot { position: absolute; top: -2px; right: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); box-shadow: 0 0 0 2px var(--surface); }

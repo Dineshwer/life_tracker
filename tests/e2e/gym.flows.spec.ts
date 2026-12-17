@@ -201,7 +201,7 @@ test.describe('gym: PRs and XP', () => {
     await expect(r.locator('.gym-pr')).toHaveCount(0); // first-ever set is not a PR
     await r.getByLabel('Weight in kg').fill('50'); await logBtn(r).click();
     await expect(r.locator('.gym-pr')).toHaveCount(1);
-    await expect(page.getByRole('status').filter({ hasText: 'New PR' })).toBeVisible(); // the undo toast is a status too
+    await expect(page.getByTestId('celebration').filter({ hasText: 'New record' })).toBeVisible(); // one message for a record: the celebration card (no inline flash + toast on top)
     expect(await bodyXP()).toBe(15);
     await r.getByLabel('Delete set').nth(1).click();
     await r.getByLabel('Weight in kg').fill('50'); await logBtn(r).click();
@@ -634,12 +634,12 @@ test.describe('the one', () => {
   });
 });
 
-test.describe('today page link to The one', () => {
-  test('"All 8" link is a comfortable tap target', async ({ page }) => {
-    await open(page, '/today');
-    const b = await page.locator('a.one-link').boundingBox();
-    expect(b!.height).toBeGreaterThanOrEqual(32);
-    await page.locator('a.one-link').click();
+test.describe('reaching The one', () => {
+  // The one panel left Today in the declutter; The one lives under Gym's top tabs now
+  test('Gym top tab opens The one', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'top tabs are the phone navigation');
+    await open(page, '/gym');
+    await page.locator('.topbar-tab', { hasText: 'The one' }).click();
     await expect(page).toHaveURL(/\/one/);
   });
 });

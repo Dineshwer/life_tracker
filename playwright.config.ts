@@ -12,7 +12,8 @@ export default defineConfig({
   workers: Number(process.env.PW_WORKERS ?? 2),
   retries: 0,
   reporter: [['list']],
-  use: { baseURL: process.env.BASE_URL ?? `http://localhost:${PORT}`, channel: (process.env.PW_CHANNEL ?? 'chrome') || undefined, trace: 'off', screenshot: 'off', video: 'off', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } },
+  // pages are checked at rest (reduce motion: no exit layers, no slides); tests/e2e/motion.spec.ts turns motion back on
+  use: { contextOptions: { reducedMotion: 'reduce' }, baseURL: process.env.BASE_URL ?? `http://localhost:${PORT}`, channel: (process.env.PW_CHANNEL ?? 'chrome') || undefined, trace: 'off', screenshot: 'off', video: 'off', launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'phone', use: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },

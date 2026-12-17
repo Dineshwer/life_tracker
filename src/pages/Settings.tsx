@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DUR, useFlip } from '../lib/motion';
 import { useStore } from '../store';
 import { supabase } from '../lib/supabase';
 import { useSyncInfo } from '../sync/api';
@@ -10,8 +11,10 @@ import { applyPack, listPacks, type StarterPack } from '../lib/starterPack';
 import ThemePicker from '../components/ThemePicker';
 import { MoodIcon, setMoodStyle, useMoodStyle, type MoodStyle } from '../components/MoodIcon';
 import { setSoundsOn, useSoundsOn } from '../lib/sound';
+import { setHapticsOn, useHapticsOn } from '../lib/haptic';
 import { DataSyncSections } from '../components/sync/DataSyncSections';
 import { liveActions, useOnline } from '../components/sync/actions';
+import { Defer } from '../components/motion';
 import './settings.css';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -44,14 +47,18 @@ export default function Settings() {
           <p className="set-note">Tapping "I'm up" within 15 minutes of this time earns full Discipline XP.</p>
         </section>
 
-        <BarOrderSection />
-        <TabsSection />
-        <MoodIconSection />
-        <SoundsSection />
-        <StarterPackSection />
+        {/* below the first screen: built once the page has slid in, so opening Settings does not stall */}
+        <Defer after={DUR.slow} minHeight={1200}>
+          <BarOrderSection />
+          <TabsSection />
+          <MoodIconSection />
+          <SoundsSection />
+          <VibrationSection />
+          <StarterPackSection />
 
-        <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
-        {supabase && email && <PasswordCard />}
+          <DataSyncSections info={info} online={online} email={email} actions={liveActions} local={!supabase} />
+          {supabase && email && <PasswordCard />}
+        </Defer>
       </div>
     </Page>
   );
@@ -185,13 +192,15 @@ function BarOrderSection() {
   const order = useNavOrder();
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= order.length) return; const n = [...order]; [n[i], n[j]] = [n[j], n[i]]; setNavOrder(n); };
   const pages = (id: SectionId) => SECTIONS[id].pages.map((p) => p.label).join(', ');
+  const listRef = useRef<HTMLOListElement>(null);
+  useFlip(listRef, order.join()); // a moved section glides to its new place
   return (
     <section className="card set-card" aria-labelledby="set-bar-h" data-testid="bar-order">
       <div className="set-head"><h2 className="display set-h" id="set-bar-h">Bottom bar</h2></div>
       <p className="set-note" style={{ marginTop: 0 }}>The order of the five sections on the bar. Swiping sideways follows the same order. Hold a section on the bar for its quick action.</p>
-      <ol className="set-order">
+      <ol className="set-order" ref={listRef}>
         {order.map((id, i) => (
-          <li key={id}>
+          <li key={id} data-flip={id}>
             <span className="set-order-n">{i + 1}</span>
             <span className="set-order-l"><b>{SECTIONS[id].label}</b><small>{pages(id)}</small></span>
             <button type="button" className="set-order-b" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${SECTIONS[id].label} up`}>↑</button>
@@ -199,6 +208,21 @@ function BarOrderSection() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** Vibration for key moments only (habit or task done, long-press, your own big wins). On by default; per person, synced. */
+function VibrationSection() {
+  const on = useHapticsOn();
+  return (
+    <section className="card set-card" aria-labelledby="set-vib-h" data-testid="vibration">
+      <div className="set-head"><h2 className="display set-h" id="set-vib-h">Vibration</h2></div>
+      <p className="set-note" style={{ marginTop: 0 }}>A light tap when you finish a habit or task, hold a button, or hit a big win. Android only: iPhones do not let web apps vibrate.</p>
+      <button type="button" role="switch" aria-checked={on} className="set-switch-row" onClick={() => setHapticsOn(!on)} data-testid="vibration-switch">
+        <span className="set-switch-l">Vibrate</span>
+        <span className={`set-switch${on ? ' on' : ''}`} aria-hidden="true"><i /></span>
+      </button>
     </section>
   );
 }

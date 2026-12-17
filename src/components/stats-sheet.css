@@ -23,3 +23,7 @@
 .ss-line .label { margin-right: 6px; color: var(--text); }
 .ss-foot { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .ss-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* the 3D character fades in over the emblem once the sheet has slid up */
+.ss-3d-in { width: 100%; animation: in-fade var(--d-slow) ease both; }
+.ss-num, .ss-lv, .ss-bal-n, .ss-slv { font-variant-numeric: tabular-nums; }

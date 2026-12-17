@@ -553,7 +553,7 @@ test.describe('qol', () => {
     await expect(page.locator('.toast')).toContainText('Deleted: Plan trip and 1 subtask');
     expect(((await stored(page)).tasks as unknown[])).toHaveLength(0);
     await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('Plan trip')).toBeVisible();
+    await expect(page.locator('.tk-text', { hasText: 'Plan trip' })).toBeVisible(); // the toast that mentioned it may still be sliding out
     expect(((await stored(page)).tasks as { id: string }[]).map((t) => t.id).sort()).toEqual(['p', 's1']);
   });
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SharedTask } from '../../couple/items';
 import { useItems } from '../../couple/hooks';
 import { Button, Ring } from '../../components/ui';
@@ -7,6 +7,7 @@ import { toast } from '../../components/Toast';
 import { Section } from './common';
 import { first, newId, type Ctx } from './util';
 import type { Row } from './stats';
+import { useFlip, useListPresence } from '../../lib/motion';
 
 export default function SharedTasks({ c }: { c: Ctx }) {
   const tasks = useItems<SharedTask>('tasks');
@@ -15,6 +16,13 @@ export default function SharedTasks({ c }: { c: Ctx }) {
   const name = (id?: string) => (id === c.meId ? 'you' : id === c.partnerId ? pn : 'someone');
   const open = tasks.filter((x) => !x.data.done).sort((a, b) => (a.updated_at ?? '').localeCompare(b.updated_at ?? ''));
   const done = tasks.filter((x) => x.data.done).sort((a, b) => (b.data.doneAt ?? '').localeCompare(a.data.doneAt ?? '')).slice(0, 5);
+  // one presence list over both lists, so a task that moves from open to done is a move (it glides), not a delete + add;
+  // a deleted one fades out where it was, and the rows below glide up into its space
+  const shown = useListPresence([...open, ...done], (x) => x.id);
+  const openRows = shown.filter((x) => !x.item.data.done);
+  const doneRows = shown.filter((x) => x.item.data.done);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFlip(cardRef, shown.map((x) => x.key + (x.item.data.done ? 'd' : 'o') + (x.exiting ? '-' : '')).join());
 
   const add = () => {
     const t = title.trim(); if (!t) return;
@@ -31,8 +39,8 @@ export default function SharedTasks({ c }: { c: Ctx }) {
     const keep = x.data; c.del('tasks', x.id);
     toast(`Deleted: ${keep.title}`, { undo: () => c.put('tasks', x.id, keep) });
   };
-  const row = (x: Row<SharedTask>) => (
-    <li key={x.id} className={`tg-task${x.data.done ? ' done' : ''}`} data-testid="shared-task">
+  const row = ({ item: x, exiting }: { item: Row<SharedTask>; exiting: boolean }) => (
+    <li key={x.id} className={`tg-task${x.data.done ? ' done' : ''}${exiting ? ' flip-exit' : ''}`} data-flip={x.id} data-testid={exiting ? undefined : 'shared-task'} aria-hidden={exiting || undefined}>
       <Ring state={x.data.done ? 'full' : 'none'} onClick={() => toggle(x)} label={`${x.data.title}: ${x.data.done ? 'mark not done' : 'mark done'}`} />
       <div className="tg-task-main">
         <span className="tg-task-title">{x.data.title}</span>
@@ -43,13 +51,13 @@ export default function SharedTasks({ c }: { c: Ctx }) {
   );
   return (
     <Section id="tasks" title="Shared tasks" order={70} defaultOpen={false} meta={open.length ? `${open.length} open` : undefined}>
-      <div className="card tg-list-card">
+      <div className="card tg-list-card" ref={cardRef}>
         <form className="tg-addrow" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Book the plumber" aria-label="New shared task" maxLength={120} />
           <Button type="submit" disabled={!title.trim()}>Add</Button>
         </form>
-        {open.length ? <ul className="tg-list">{open.map(row)}</ul> : <p className="tg-empty">Nothing open. Anything either of you adds shows up on both phones.</p>}
-        {done.length > 0 && <><div className="label tg-sub-h">Recently done</div><ul className="tg-list">{done.map(row)}</ul></>}
+        {openRows.length ? <ul className="tg-list">{openRows.map(row)}</ul> : <p className="tg-empty mo-swap">Nothing open. Anything either of you adds shows up on both phones.</p>}
+        {doneRows.length > 0 && <><div className="label tg-sub-h">Recently done</div><ul className="tg-list">{doneRows.map(row)}</ul></>}
       </div>
     </Section>
   );

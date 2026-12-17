@@ -22,7 +22,7 @@ export function AddChannel({ existing, onAdd }: { existing: Set<string>; onAdd: 
   }
   if (!open) return <div className="ch-addwrap"><Button variant="ghost" onClick={() => { setOpen(true); setOk(''); }}>+ Add your own channel</Button>{ok && <p className="ch-ok" role="status">{ok}</p>}</div>;
   return (
-    <form className="card ch-add" onSubmit={submit} noValidate aria-label="Add a channel">
+    <form className="card ch-add mo-swap" onSubmit={submit} noValidate aria-label="Add a channel">
       <Field label="Channel handle or link">
         <input value={text} onChange={(e) => { setText(e.target.value); setErr(''); }} placeholder="@handle or youtube.com/@handle" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!err} aria-describedby={err ? 'ch-add-err' : undefined} />
       </Field>

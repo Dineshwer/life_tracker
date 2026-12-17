@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Collapse, Num, Swap } from '../../components/motion';
+import { useFlip } from '../../lib/motion';
 import { IconClose, IconPlus } from '../../components/icons';
 import { uid } from '../../store';
 import { today } from '../../lib/dates';
@@ -46,6 +48,9 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
     if (!window.confirm(`Switch Plan A to "${p.name}"? It replaces Plan A (your edits to it are lost) and restarts it at week 1.`)) return;
     setPlan(p.make()); restartPlan('A');
   };
+  // sessions and exercises that are added fade in; the rest glide to their new places
+  const boxRef = useRef<HTMLDivElement>(null);
+  useFlip(boxRef, plan.sessions.map((x) => `${x.id}:${x.exercises.map((e) => e.id).join(',')}`).join('|') + (edit ? ':e' : ''));
   const lineA = rehab ? '3 light full-body sessions and 1 rehab day in a rotating cycle. Rehab comes first, every day.' : BLURB.A.line;
 
   const patch = (id: string, f: (s: PlanSession) => PlanSession) => setPlan({ sessions: plan.sessions.map((s) => (s.id === id ? f(s) : s)) });
@@ -57,19 +62,20 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
     const isNext = an.next === s.id;
     const isOpen = open === s.id;
     return (
-      <li key={s.id} className={`cy-row ${isOpen ? 'open' : ''} ${isNext ? 'next' : ''}`}>
+      <li key={s.id} data-flip={s.id} className={`cy-row ${isOpen ? 'open' : ''} ${isNext ? 'next' : ''}`}>
         <button className="cy-h" onClick={() => setOpen(isOpen ? null : s.id)} aria-expanded={isOpen}>
           <span className="cy-i mono">{i === null ? '–' : String(i + 1).padStart(2, '0')}</span>
           <span className="cy-main">
             <span className="cy-name">{s.name}{isNext && <span className="cy-tag now">{an.locked ? 'locked next' : 'up next'}</span>}{st?.overdue && <span className="cy-tag warn">overdue</span>}</span>
             <span className="cy-sub">{KIND[s.kind ?? 'workout']}{s.target ? ` · ${s.target.reps} reps in ${s.target.minutes} min` : ''}{st ? ` · ${st.neverDone ? 'not done yet' : `last ${agoText(st.daysSince)}`}` : ''}</span>
           </span>
-          {st && <span className="cy-meter" aria-hidden title={`${st.sessionsSince} of ${an.limits.sessions} sessions, ${st.daysSince} of ${an.limits.days} days`}><i style={{ width: `${Math.min(100, st.pressure * 100)}%` }} className={st.overdue ? 'warn' : ''} /></span>}
-          <span className="cy-chev" aria-hidden>{isOpen ? '−' : '+'}</span>
+          {st && <span className="cy-meter" aria-hidden title={`${st.sessionsSince} of ${an.limits.sessions} sessions, ${st.daysSince} of ${an.limits.days} days`}><i style={{ ['--p' as string]: Math.min(1, st.pressure) }} className={st.overdue ? 'warn' : ''} /></span>}
+          <span className="cy-chev" aria-hidden>+</span>
         </button>
-        {isOpen && (
+        <Collapse open={isOpen}>
           <div className="cy-body">
             {s.blurb && <p className="cy-blurb">{s.blurb}</p>}
+            <Swap k={edit ? 'edit' : 'read'} className="cy-body-in">
             {edit && <input className="gym-title-input display" value={s.name} onChange={(e) => patch(s.id, (x) => ({ ...x, name: e.target.value }))} aria-label="Session name" />}
             {s.exercises.length === 0 && !edit && <div className="cy-empty">{s.kind === 'free' ? 'Your choice: home dumbbells, skills, a run or a sport.' : 'No exercises yet.'}</div>}
             {!edit && s.exercises.length > 0 && (
@@ -97,7 +103,7 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
                 )}
                 <ul className="gym-plan-ex">
                   {s.exercises.map((e) => (
-                    <li key={e.id}>
+                    <li key={e.id} data-flip={`${s.id}:${e.id}`}>
                       <input className="gym-input" placeholder="Exercise" value={e.name} onChange={(ev) => patchEx(s.id, e.id, { name: ev.target.value })} />
                       <div className="gym-plan-nums">
                         {!s.target && <><input className="gym-mini" inputMode="numeric" value={e.sets} aria-label="Sets" onChange={(ev) => patchEx(s.id, e.id, { sets: Number(ev.target.value.replace(/\D/g, '')) })} /><span className="gym-x-sep">×</span><input className="gym-mini" inputMode="numeric" value={e.reps} aria-label="Reps" onChange={(ev) => patchEx(s.id, e.id, { reps: Number(ev.target.value.replace(/\D/g, '')) })} /></>}
@@ -110,14 +116,15 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
                 <button className="gym-add" onClick={() => patch(s.id, (x) => ({ ...x, exercises: [...x.exercises, { id: uid(), name: '', sets: 3, reps: 5, unit: 'bw' }] }))}><IconPlus size={16} /> Add exercise</button>
               </>
             )}
+            </Swap>
           </div>
-        )}
+        </Collapse>
       </li>
     );
   };
 
   return (
-    <div className="cy">
+    <div className="cy" ref={boxRef}>
       <div className="cy-switch" role="group" aria-label="Choose your plan">
         {(['A', 'B'] as PlanKey[]).map((k) => (
           <button key={k} className={mode === k ? 'on' : ''} aria-pressed={mode === k} onClick={() => setMode(k)}>
@@ -127,7 +134,7 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
         ))}
       </div>
 
-      {mode === 'A' && (
+      <Collapse open={mode === 'A'}>
         <section className="cy-prog" aria-label="Plan A program">
           <div className="label">Plan A program</div>
           <div className="cy-prog-opts" role="radiogroup" aria-label="Plan A program">
@@ -138,19 +145,20 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
               </button>
             ))}
           </div>
-          {rehab && (
+          <Collapse open={rehab}>
             <p className="cy-draft" role="note"><b>Draft: final version after her answers.</b> Weights stay light. Stop if the tingling gets worse or spreads; go back one step, and check with a doctor or physio.</p>
-          )}
+          </Collapse>
         </section>
-      )}
+      </Collapse>
 
+      <Swap k={mode} className="cy">
       <header className="cy-head">
         <div className="cy-head-l">
           <div className="label">{BLURB[mode].name} · week {mode === 'A' && !rehab ? Math.min(12, week) : week}{mode === 'A' && !rehab ? ` of 12 · ${tgt.phase}` : rehab ? ' · rehab first' : ''}</div>
           <p className="cy-rule">No fixed weekdays. Do the one marked <b>up next</b>, or pick another. A session not done for {an.limits.sessions} sessions or {an.limits.days} days is locked in as next. One off day at most, never two in a row, and it still has minimal work.</p>
         </div>
         <div className="cy-head-r">
-          <div className="cy-stat"><span className="display">{an.trained7}</span><span className="label">of 7 days</span></div>
+          <div className="cy-stat"><Num className="display" value={an.trained7} /><span className="label">of 7 days</span></div>
           {mode === 'A' && !rehab && <div className="cy-stat wide"><span className="display">{tgt.bench}</span><span className="label">bench kg</span></div>}
         </div>
       </header>
@@ -158,6 +166,7 @@ export default function PlanTab({ plan, setPlan, mode, setMode, onDemo, onOpenLo
       <div className="cy-label"><span className="label">The cycle · {cycle.length} sessions</span></div>
       <ol className="cy-list">{cycle.map((s, i) => row(s, i))}</ol>
       {free && <><div className="cy-label"><span className="label">Outside the cycle</span></div><ol className="cy-list">{row(free, null)}</ol></>}
+      </Swap>
 
       <footer className="cy-foot">
         <button className="gym-btn gym-btn-sm" onClick={onOpenLog}>Go to today's session</button>

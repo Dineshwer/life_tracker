@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useStore } from '../store';
 import { Button, Field, Page, SectionHeader } from '../components/ui';
 import type { Video } from '../types';
@@ -8,6 +8,9 @@ import ChannelsTab from '../entertainment/channels/ChannelsTab';
 import { PlayerProvider, usePlayer } from '../entertainment/ui/player';
 import { Thumb } from '../entertainment/ui/Thumb';
 import { parseYouTubeId } from './entertainment/parse';
+import { toast } from '../components/Toast';
+import { useThumb } from '../components/motion';
+import { DUR, IOS, reduceMotion, useFlip, useListPresence } from '../lib/motion';
 import '../entertainment/ui/ui.css';
 import './entertainment/entertainment.css';
 
@@ -53,8 +56,20 @@ function SavedTab() {
     setUrl(''); setTitle(''); setErr('');
   }
 
-  const Row = ({ v }: { v: Video }) => (
-    <li className={`en-item ${v.watchedAt ? 'is-done' : ''}`}>
+  // removing asks nothing: the row folds away and the toast offers Undo
+  const remove = (v: Video) => {
+    removeVideo(v.id);
+    toast(`Removed: ${v.title || 'video'}`, { undo: () => { const st = useStore.getState(); st.addVideo(v.ytId, v.title, v.tag); if (v.watchedAt) { const n = useStore.getState().videos.find((x) => x.ytId === v.ytId); if (n) st.setVideoWatched(n.id, true); } } });
+  };
+  const qList = useListPresence(queue, (v) => v.id);
+  const dList = useListPresence(done.slice(0, 20), (v) => v.id);
+  const qRef = useRef<HTMLUListElement>(null); const dRef = useRef<HTMLUListElement>(null);
+  useFlip(qRef, qList.map((x) => x.key).join());
+  useFlip(dRef, dList.map((x) => x.key).join());
+
+  // a plain function (not a component defined in render) so rows are not remounted on every render
+  const Row = ({ v, exiting }: { v: Video; exiting?: boolean }) => (
+    <li key={v.id} className={`en-item mo-row-solo ${v.watchedAt ? 'is-done' : ''}${exiting ? ' flip-exit' : ''}`} data-flip={v.id}>
       <Thumb ytId={v.ytId} title={v.title} onPlay={() => play({ ytId: v.ytId, title: v.title })} />
       <div className="en-body">
         <div className="en-title">{v.title}</div>
@@ -62,7 +77,7 @@ function SavedTab() {
       </div>
       <div className="en-actions">
         <Button variant="text" onClick={() => setWatched(v.id, !v.watchedAt)}>{v.watchedAt ? 'Undo' : 'Watched'}</Button>
-        <Button variant="text" className="en-del" onClick={() => removeVideo(v.id)} aria-label={`Remove ${v.title}`}>Remove</Button>
+        <Button variant="text" className="en-del" onClick={() => remove(v)} aria-label={`Remove ${v.title}`}>Remove</Button>
       </div>
     </li>
   );
@@ -88,12 +103,12 @@ function SavedTab() {
       <SectionHeader label="Saved for later" right={
         <span className="en-filter">{(['all', 'learn', 'fun'] as const).map((f) => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f}</button>)}</span>
       } />
-      {queue.length ? <ul className="en-list">{queue.map((v) => <Row key={v.id} v={v} />)}</ul>
+      {qList.length ? <ul className="en-list" ref={qRef}>{qList.map((x) => Row({ v: x.item, exiting: x.exiting }))}</ul>
         : <p className="en-empty">{videos.length ? 'Nothing queued in this filter.' : 'Your queue is empty. Add a link above and it appears here.'}</p>}
 
       {done.length > 0 && (<>
         <SectionHeader label="Watched" right={`${done.length}`} />
-        <ul className="en-list">{done.slice(0, 20).map((v) => <Row key={v.id} v={v} />)}</ul>
+        <ul className="en-list" ref={dRef}>{dList.map((x) => Row({ v: x.item, exiting: x.exiting }))}</ul>
       </>)}
     </>
   );
@@ -104,6 +119,21 @@ export default function Entertainment() {
   const [tab, setTab] = useState<TabId>(initialTab);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   useEffect(() => { try { sessionStorage.setItem(SKEY, tab); } catch { /* */ } }, [tab]);
+  // tabs stay mounted once opened (no reload and no "Loading…" when you come back); the new one slides in from its side
+  const [seen, setSeen] = useState<TabId[]>([tab]);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const idx = TABS.findIndex((t) => t.id === tab);
+  useThumb(tabsRef, idx);
+  const prevIdx = useRef(idx);
+  const panels = useRef<Record<string, HTMLDivElement | null>>({});
+  useLayoutEffect(() => {
+    if (!seen.includes(tab)) setSeen((s) => [...s, tab]);
+    const from = prevIdx.current; prevIdx.current = idx;
+    const el = panels.current[tab];
+    if (from === idx || !el || reduceMotion()) return;
+    const d = idx > from ? 1 : -1;
+    el.animate([{ opacity: 0, transform: `translate3d(${d * 28}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: DUR.slow, easing: IOS });
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const queued = videos.filter((v) => !v.watchedAt).length;
   const weekAgo = Date.now() - 7 * 86400000;
@@ -123,17 +153,20 @@ export default function Entertainment() {
   return (
     <Page title="Entertainment" kicker={`${queued} saved · ${weekCount} watched this week`}>
       <PlayerProvider>
-        <div className="en-tabs" role="tablist" aria-label="Entertainment" onKeyDown={onKey}>
+        <div className="en-tabs" role="tablist" aria-label="Entertainment" onKeyDown={onKey} ref={tabsRef}>
+          <span className="mo-thumb" aria-hidden />
           {TABS.map((t) => (
-            <button key={t.id} ref={(el) => { refs.current[t.id] = el; }} type="button" role="tab" id={`en-tab-${t.id}`} aria-selected={tab === t.id} aria-controls="en-panel" tabIndex={tab === t.id ? 0 : -1} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
+            <button key={t.id} data-thumb ref={(el) => { refs.current[t.id] = el; }} type="button" role="tab" id={`en-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`en-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
           ))}
         </div>
-        <div id="en-panel" role="tabpanel" aria-labelledby={`en-tab-${tab}`} className="en-panel">
-          {tab === 'hackertube' && <HackerTubeTab />}
-          {tab === 'courses' && <CoursesTab />}
-          {tab === 'channels' && <ChannelsTab />}
-          {tab === 'saved' && <SavedTab />}
-        </div>
+        {TABS.filter((t) => t.id === tab || seen.includes(t.id)).map((t) => (
+          <div key={t.id} id={`en-panel-${t.id}`} role="tabpanel" aria-labelledby={`en-tab-${t.id}`} className="en-panel" hidden={t.id !== tab} ref={(el) => { panels.current[t.id] = el; }}>
+            {t.id === 'hackertube' && <HackerTubeTab />}
+            {t.id === 'courses' && <CoursesTab />}
+            {t.id === 'channels' && <ChannelsTab />}
+            {t.id === 'saved' && <SavedTab />}
+          </div>
+        ))}
       </PlayerProvider>
     </Page>
   );

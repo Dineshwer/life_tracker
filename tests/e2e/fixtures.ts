@@ -11,7 +11,7 @@ export const SKINS = pick(ALL_SKINS, process.env.SKINS);
 export const MODES = pick(ALL_MODES, process.env.MODES);
 
 /** Messages that are noise in a sandbox without internet (web fonts, images from other sites, etc). */
-const IGNORED = [/ERR_INTERNET_DISCONNECTED/, /ERR_NAME_NOT_RESOLVED/, /ERR_CONNECTION/, /ERR_NETWORK/, /Failed to load resource: net::/, /fonts\.(googleapis|gstatic)/, /i\.ytimg\.com/, /youtube/i, /hn\.algolia/, /api\.invidious/, /Download the React DevTools/, /React Router Future Flag/];
+const IGNORED = [/ERR_INTERNET_DISCONNECTED/, /ERR_NAME_NOT_RESOLVED/, /ERR_CONNECTION/, /ERR_NETWORK/, /Failed to load resource: net::/, /fonts\.(googleapis|gstatic)/, /i\.ytimg\.com/, /youtube/i, /hn\.algolia/, /api\.invidious/, /blocked by CORS policy/, /Download the React DevTools/, /React Router Future Flag/];
 
 export interface Watch { errors: string[]; stop(): void }
 /** Collect console errors and uncaught exceptions. Call before navigating. */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { fromISO } from '../../lib/dates';
 
 interface Pt { date: string; value: number }
@@ -13,7 +13,8 @@ export default function LineChart({ data, unit, decimals = 0, id = 'c' }: { data
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(300);
   const [sel, setSel] = useState<number | null>(null);
-  useEffect(() => {
+  // measured before the first paint, so the chart never draws at a guessed width and then jumps
+  useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
     const ro = new ResizeObserver(() => setW(el.clientWidth || 600));
     ro.observe(el); setW(el.clientWidth || 600);
@@ -33,6 +34,7 @@ export default function LineChart({ data, unit, decimals = 0, id = 'c' }: { data
   const Y = (v: number) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const path = data.map((d, i) => `${i ? 'L' : 'M'}${X(d.date).toFixed(1)},${Y(d.value).toFixed(1)}`).join(' ');
   const cur = sel ?? data.length - 1; const c = data[cur];
+  const sig = `${data.length}:${data[0].date}:${data[data.length - 1].date}:${data[data.length - 1].value}`;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect(); const x = e.clientX - r.left;
     let best = 0, bd = Infinity; data.forEach((d, i) => { const dd = Math.abs(X(d.date) - x); if (dd < bd) { bd = dd; best = i; } });
@@ -49,7 +51,7 @@ export default function LineChart({ data, unit, decimals = 0, id = 'c' }: { data
       <svg width={w} height={H} onPointerMove={onMove} onPointerLeave={() => setSel(null)} role="img" aria-label="Progress chart">
         <defs>
           <linearGradient id={`gA-${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--body)" stopOpacity="0.32" /><stop offset="1" stopColor="var(--body)" stopOpacity="0" /></linearGradient>
-          <filter id={`gG-${id}`} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4" /></filter>
+          <radialGradient id={`gG-${id}`}><stop offset="0" stopColor="var(--body)" stopOpacity="0.55" /><stop offset="1" stopColor="var(--body)" stopOpacity="0" /></radialGradient>
         </defs>
         {ticks.map((t, ti) => (
           <g key={ti}>
@@ -61,10 +63,14 @@ export default function LineChart({ data, unit, decimals = 0, id = 'c' }: { data
           <text key={i} x={X(data[i].date)} y={H - 6} textAnchor={xl.length === 1 ? 'middle' : i === 0 ? 'start' : 'end'} className="gym-axis">{fmtD(data[i].date)}</text>
         ))}
         {data.length > 1 && <path d={`${path} L${X(data[data.length - 1].date).toFixed(1)},${H - B} L${X(data[0].date).toFixed(1)},${H - B} Z`} fill={`url(#gA-${id})`} />}
-        <path d={path} fill="none" stroke="var(--body)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {/* a new series (another exercise, a new entry) draws itself in */}
+        <path key={sig} className="chart-line" pathLength={1} d={path} fill="none" stroke="var(--body)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {data.map((d, i) => i !== cur && <circle key={i} cx={X(d.date)} cy={Y(d.value)} r={2.4} fill="var(--bg)" stroke="var(--body)" strokeWidth={1.4} />)}
-        <circle cx={X(c.date)} cy={Y(c.value)} r={9} fill="var(--body)" opacity={0.7} filter={`url(#gG-${id})`} />
-        <circle cx={X(c.date)} cy={Y(c.value)} r={4.5} fill="var(--body)" stroke="var(--bg)" strokeWidth={2} />
+        {/* the highlight glides between points (transform only; a static gradient glow, no blur filter) */}
+        <g className="chart-dot" style={{ transform: `translate(${X(c.date).toFixed(1)}px, ${Y(c.value).toFixed(1)}px)` }}>
+          <circle r={14} fill={`url(#gG-${id})`} />
+          <circle r={4.5} fill="var(--body)" stroke="var(--bg)" strokeWidth={2} />
+        </g>
       </svg>
     </div>
   );

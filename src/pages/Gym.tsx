@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Page } from '../components/ui';
 import LogTab from './gym/LogTab';
 import PlanTab from './gym/PlanTab';
@@ -15,7 +15,10 @@ const TABS = ['Log', 'Plan', 'Mobility', 'Skills', 'Progress', 'Body'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function Gym() {
-  const [tab, setTab] = useState<Tab>('Log');
+  const [tab, setTabState] = useState<Tab>('Log');
+  // the new tab's content slides in from the side of the tab you picked (nothing on first show: the page itself is moving)
+  const dir = useRef<'next' | 'prev' | undefined>(undefined);
+  const setTab = (t: Tab) => { if (t === tab) return; dir.current = TABS.indexOf(t) > TABS.indexOf(tab) ? 'next' : 'prev'; setTabState(t); };
   const [mode, setMode] = useGymMode();
   const [plans, setPlans] = useState<{ A: Plan; B: Plan }>(() => ({ A: loadPlan('A'), B: loadPlan('B') }));
   const [demo, setDemo] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export default function Gym() {
         <span className="gym-tabs-thumb" aria-hidden="true" />
         {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
       </nav>
-      <div className="gym-body" key={tab}>
+      <div className="gym-body" key={tab} data-dir={dir.current}>
         {tab === 'Log' && <LogTab plan={plan} setPlan={setPlan} mode={mode} otherIds={otherIds} onDemo={setDemo} onGoPlan={() => setTab('Plan')} />}
         {tab === 'Plan' && <PlanTab plan={plan} setPlan={setPlan} mode={mode} setMode={setMode} onDemo={setDemo} onOpenLog={() => setTab('Log')} />}
         {tab === 'Mobility' && <MobilityTab onDemo={setDemo} />}

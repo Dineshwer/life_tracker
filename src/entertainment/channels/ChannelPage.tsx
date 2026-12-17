@@ -6,6 +6,7 @@ import { channelId, channelVideos, type MirrorVideo } from '../../lib/mirror';
 import { channelPlaylists, playlistVideos, playlistUrl } from '../../lib/yt';
 import { usePlayer } from '../ui/player';
 import { VideoRow } from './VideoRow';
+import { SkelRows } from '../ui/Chips';
 import { MIN_LEN, ago, ytChannelUrl } from './util';
 
 const topicLabel = (c: ChannelView) => (TOPICS.find((t) => t.id === c.topic)?.label ?? '') + (c.sub ? ` · ${FIN_SUBS.find((s) => s.id === c.sub)?.label}` : '');
@@ -88,7 +89,7 @@ export default function ChannelPage({ channel, onBack, backLabel, actions }: { c
         <div>
           <button type="button" className="ch-back" onClick={() => setOpen(null)}>← Back to {channel.name}</button>
           <h4 className="ch-label">{open.title}</h4>
-          {!lec && !lErr && <p className="ch-note" role="status">Loading lectures…</p>}
+          {!lec && !lErr && <><p className="sr-only" role="status">Loading lectures…</p><SkelRows n={4} label="Loading lectures" /></>}
           {lErr && (
             <div className="ch-note ch-down" role="alert">
               <strong>Mirror servers are down right now</strong>
@@ -107,7 +108,7 @@ export default function ChannelPage({ channel, onBack, backLabel, actions }: { c
         <>
           <h4 className="ch-label">Latest videos</h4>
           {vErr && <MirrorDown handle={channel.handle} onRetry={retry} what="this channel's videos" />}
-          {!vErr && !vids && <p className="ch-note" role="status">Loading latest videos…</p>}
+          {!vErr && !vids && <><p className="sr-only" role="status">Loading latest videos…</p><SkelRows n={3} label="Loading latest videos" /></>}
           {vids && latest.length === 0 && <p className="ch-note">No recent videos found.</p>}
           <ul className="ch-list">
             {latest.map((v) => (

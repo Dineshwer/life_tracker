@@ -30,7 +30,7 @@ test.describe('matrix: every state in every theme', () => {
     const sheet = page.getByRole('dialog', { name: /Sign out with unsynced/ });
     await expect(sheet).toBeVisible();
     await page.waitForTimeout(500);
-    expectCleanLayout(await layout(page, { touch: info.project.name !== 'desktop' }), `sheet ${skin} ${mode}`);
+    expectCleanLayout({ ...(await layout(page, { touch: info.project.name !== 'desktop' })), tabbarGap: null }, `sheet ${skin} ${mode}`); // the page behind an open sheet is locked (no scroll), and the bar sits behind the scrim
     expect(await contrastIssues(page, '.sheet'), 'contrast').toEqual([]);
     if (skin === 'canopy' || skin === 'riso') await shot(page, info, `sync-sheet-${skin}-${mode}`);
   });

@@ -1,5 +1,10 @@
-@keyframes hb-rise { from { opacity: 0; transform: translateY(12px); } }
-.hb-rise { animation: hb-rise .55s var(--ease) both; animation-delay: min(calc(var(--i, 0) * 60ms), 360ms); }
+/* entrances: the shared .enter (styles/motion.css) */
+.hb-lists { position: relative; }
+.hb-hm { grid-area: hm; justify-self: end; }
+/* a metric switched off fades out before its cells are removed; switched on, they fade in (mo-swap) */
+.hb-cell-out { opacity: 0; transition: opacity var(--d-fast) ease; }
+.hb-arc.off { opacity: 0; }
+.hb-best .n, .hb-streak .v, .hb-pct .v, .hb-big { font-variant-numeric: tabular-nums; }
 
 .hb-hero { margin-top: 16px; padding: 24px; display: grid; gap: 24px; background: radial-gradient(420px 260px at 10% 30%, var(--glow), transparent 70%), var(--card); }
 @media (min-width: 860px) { .hb-hero { grid-template-columns: 1.2fr 1fr; align-items: center; padding: 32px 40px; gap: 48px; } }
@@ -10,14 +15,14 @@
 .hb-ringw { position: relative; width: 104px; height: 104px; flex: none; filter: drop-shadow(0 0 14px var(--glow)); }
 .hb-ringw svg { width: 100%; height: 100%; display: block; }
 .hb-ringw .c { position: absolute; inset: 0; display: grid; place-content: center; }
-.hb-arc { transition: stroke-dashoffset .8s var(--ease); filter: drop-shadow(0 0 5px var(--accent)); }
+.hb-arc { transition: stroke-dashoffset .8s var(--ios), opacity var(--d-mid) ease; }
 .hb-big { font-size: 2.3rem; line-height: 1; text-shadow: 0 0 24px var(--glow); }
 .hb-big small { font-size: 1.1rem; color: var(--muted); margin-left: 2px; }
 @media (min-width: 480px) { .hb-ringw { width: 132px; height: 132px; } .hb-big { font-size: 2.9rem; } }
 .display.hb-lede { font-style: var(--em-style); font-size: 1.9rem; line-height: 1.1; margin: 4px 0 0; }
 .hb-metrics { display: inline-flex; gap: 2px; margin-top: 16px; padding: 3px; border-radius: var(--r-control); background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--line); flex-wrap: wrap; max-width: 100%; }
-.hb-chip { border: 0; background: transparent; color: var(--muted); border-radius: calc(var(--r-control) * .7); padding: 5px 6px; font-size: .62rem; font-weight: var(--label-weight); text-transform: var(--label-transform); letter-spacing: calc(var(--label-tracking) * .4); transition: all .18s var(--ease); }
-.hb-chip:hover { color: var(--text); }
+.hb-chip { border: 0; background: transparent; color: var(--muted); border-radius: calc(var(--r-control) * .7); padding: 5px 6px; font-size: .62rem; font-weight: var(--label-weight); text-transform: var(--label-transform); letter-spacing: calc(var(--label-tracking) * .4); transition: color var(--d-fast) ease, background var(--d-fast) ease, box-shadow var(--d-fast) ease; }
+@media (hover: hover) { .hb-chip:hover { color: var(--text); } }
 .hb-chip[aria-pressed='true'] { color: var(--text); background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent) inset; }
 .hb-aside { display: grid; gap: 16px; }
 .hb-best { display: flex; gap: 32px; }
@@ -40,7 +45,7 @@
   .hb-row { grid-template-columns: minmax(0, 1fr) 84px 112px 56px 153px; grid-template-areas: 'id streak week pct hm'; gap: 16px 24px; padding: 6px 20px; }
 }
 .hb-row .name { font-family: var(--font-display); font-size: 1.2rem; font-weight: calc(var(--display-weight) + 20); text-align: left; background: none; border: 0; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.hb-row .name:hover, .hb-arow .name:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+@media (hover: hover) { .hb-row .name:hover, .hb-arow .name:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; } }
 .hb-cad { color: var(--muted); font-size: .78rem; margin-top: 2px; }
 .hb-streak { display: flex; align-items: baseline; gap: 4px; color: var(--faint); }
 .hb-streak svg { align-self: center; }
@@ -51,7 +56,7 @@
 .hb-pct { display: flex; align-items: baseline; gap: 1px; justify-content: flex-end; }
 .hb-pct .v { font-size: 1.4rem; line-height: 1; }
 .hb-week { display: flex; gap: 6px; }
-.hb-d { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line-strong); box-sizing: border-box; }
+.hb-d { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line-strong); box-sizing: border-box; transition: background var(--d-mid) ease, border-color var(--d-mid) ease, box-shadow var(--d-mid) ease; }
 .hb-d-full { background: var(--c); border-color: var(--c); color: var(--c); box-shadow: var(--bar-glow); }
 .hb-d-min { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); border-color: var(--c); }
 .hb-d-miss { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
@@ -77,17 +82,20 @@
 
 /* the 7-day strip is one button that opens "fix a day" */
 button.hb-week { align-items: center; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 17px 8px; margin: -17px -8px; min-height: 44px; border-radius: var(--r-control); }
-button.hb-week:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+@media (hover: hover) { button.hb-week:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
 button.hb-week:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .hb-fix { display: grid; gap: 4px; }
 .hb-fix-note { color: var(--muted); font-size: .88rem; margin: 0 0 10px; }
 .hb-fix-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .hb-fix-day { display: grid; gap: 2px; font-weight: 600; }
 .hb-fix-miss { color: color-mix(in srgb, var(--danger) 75%, var(--text)); font-weight: 500; font-size: .78rem; }
-.hb-fix-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; }
+.hb-fix-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; position: relative; }
+.hb-fix-thumb { position: absolute; left: 0; top: 0; width: var(--thumb-w, 0); height: var(--thumb-h, 0); opacity: var(--thumb-o, 0); transform: translate3d(var(--thumb-x, 0), 0, 0); background: var(--accent); pointer-events: none;
+  transition: transform var(--d-mid) var(--ios), width var(--d-mid) var(--ios), opacity var(--d-fast) ease; }
+.hb-fix-seg button { position: relative; z-index: 1; }
 .hb-fix-seg button { min-height: 40px; min-width: 64px; padding: 0 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .86rem; cursor: pointer; }
 .hb-fix-seg button + button { border-left: 1px solid var(--line-strong); }
-.hb-fix-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.hb-fix-seg button.on { background: transparent; color: var(--accent-ink); font-weight: 700; }
 .hb-fix-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* must-do: a switch in the habit sheet and a small tag in the list */
@@ -96,7 +104,7 @@ button.hb-week:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .hb-must-n { font-weight: 600; font-size: .92rem; }
 .hb-must-h { color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .hb-switch { position: relative; flex: none; width: 48px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); cursor: pointer; transition: background .18s var(--ease), border-color .18s var(--ease); }
-.hb-switch i { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform .18s var(--ease), background .18s var(--ease); }
+.hb-switch i { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform var(--d-mid) var(--spring), background var(--d-mid) ease; }
 .hb-switch[aria-checked='true'] { background: var(--accent); border-color: var(--accent); }
 .hb-switch[aria-checked='true'] i { transform: translateX(16px); background: var(--accent-ink); }
 .hb-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

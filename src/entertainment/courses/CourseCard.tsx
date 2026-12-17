@@ -63,7 +63,7 @@ export function CourseCard({ course: c, onOpen, onContinue, onAdd, onRemove, onD
       </div>
       {mine && !isLink && (
         <div className="cr-prog">
-          <div className="cr-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}><i style={{ width: `${pct * 100}%` }} /></div>
+          <div className="cr-bar" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}><i style={{ transform: `scaleX(${pct})` }} /></div>
           <div className="cr-status">{status}</div>
         </div>
       )}

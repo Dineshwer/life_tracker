@@ -12,7 +12,7 @@
 .one-actions .btn { text-decoration: none; display: inline-flex; align-items: center; }
 .one-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .one-day { display: grid; justify-items: center; gap: 5px; font-size: .68rem; color: var(--muted); }
-.one-day i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+.one-day i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); transition: background var(--d-mid) var(--ios), border-color var(--d-mid) var(--ios), box-shadow var(--d-mid) ease; }
 .one-day.on i { background: var(--accent); border-color: var(--accent); box-shadow: var(--ring-glow); }
 .one-day.now { color: var(--text); }
 
@@ -23,15 +23,15 @@
 .one-map-head .label { text-align: center; font-size: .66rem; }
 .one-map-head .label.now { color: var(--text); }
 .one-map-name { background: none; border: 0; text-align: left; padding: 6px 0; font-size: .9rem; }
-.one-map-name:hover { color: var(--accent); }
-.one-cell { height: 30px; border-radius: 5px; display: grid; place-content: center; font-size: .72rem; font-family: var(--font-mono); background: var(--line); color: var(--text); }
+@media (hover: hover) { .one-map-name:hover { color: var(--accent); } }
+.one-cell { height: 30px; border-radius: 5px; display: grid; place-content: center; font-size: .72rem; font-family: var(--font-mono); background: var(--line); color: var(--text); transition: background var(--d-mid) var(--ios), color var(--d-mid) ease; font-variant-numeric: tabular-nums; }
 .one-cell.l1 { background: color-mix(in srgb, var(--c) 24%, transparent); }
 .one-cell.l2 { background: color-mix(in srgb, var(--c) 34%, transparent); }
 .one-cell.l3 { background: color-mix(in srgb, var(--c) 82%, var(--bg)); color: var(--bg); }
 .one-cell.l4 { background: var(--c); color: var(--bg); }
 
 .one-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.one-row { display: grid; gap: 12px; padding: 16px; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.one-row { display: grid; gap: 12px; padding: 16px; grid-template-columns: minmax(0, 1fr); align-items: center; transition: border-color var(--d-slow) var(--ios), box-shadow var(--d-slow) var(--ios); }
 .one-row.top { border-color: var(--accent); box-shadow: var(--ring-glow); }
 .one-row-name { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 600; }
 .one-row-sub { color: var(--muted); font-size: .8rem; margin-top: 2px; }

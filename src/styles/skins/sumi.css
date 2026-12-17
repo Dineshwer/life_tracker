@@ -100,7 +100,7 @@
 [data-skin='sumi'][data-theme='light'] body::before { filter: opacity(.38); }
 [data-skin='sumi'][data-theme='dark'] body::before { filter: invert(1) opacity(.13); }
 
-[data-skin='sumi'] .card { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); backdrop-filter: blur(2px); }
+[data-skin='sumi'] .card { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-strong); } /* no per-card blur: dozens of blur layers made every page move stutter */
 [data-skin='sumi'] .page-title { font-weight: 700; letter-spacing: 0; line-height: 1.1; }
 [data-skin='sumi'] .brand { font-style: normal; letter-spacing: 0.12em; }
 [data-skin='sumi'] .brand span { color: var(--accent); }

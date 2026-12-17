@@ -188,15 +188,20 @@ test.describe('rejections flows', () => {
     });
   }
 
-  test('removing an old entry while a later milestone exists keeps xp consistent; cancel keeps entry', async ({ page }) => {
+  test('removing an old entry while a later milestone exists keeps xp consistent; Undo puts entry and XP back', async ({ page }) => {
     const rows = rejRows(10);
     const xp = [...xpFor(rows), { id: 'm10', date: TODAY(), stat: 'discipline', amount: 30, reason: 'Run of 10', ref: 'rejmile:10' }];
     await seed(page, { rejections: rows, xp });
     await open(page, '/rejections');
-    page.once('dialog', (d) => d.dismiss());
+    // removing asks nothing; the toast's Undo restores the entry and exactly the XP it took
     await page.getByRole('button', { name: 'Remove rejection 3' }).click();
+    await expect(page.locator('.rj-big')).toHaveText('9');
+    await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.rj-big')).toHaveText('10');
-    page.once('dialog', (d) => d.accept());
+    await expect(page.locator('.rj-item')).toHaveCount(10);
+    const s0 = await store(page);
+    expect(s0.xp.some((e: { ref?: string }) => e.ref === 'rejmile:10')).toBe(true);
+    expect(s0.xp.filter((e: { ref?: string }) => e.ref?.startsWith('rej:'))).toHaveLength(10);
     await page.getByRole('button', { name: 'Remove rejection 3' }).click();
     await expect(page.locator('.rj-big')).toHaveText('9');
     const s = await store(page);

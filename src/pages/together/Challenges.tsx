@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CHALLENGE_IDEAS } from '../../couple/rules';
 import { COUPLE_XP, type Challenge, type ChallengeCheck } from '../../couple/items';
 import { useItems } from '../../couple/hooks';
@@ -9,6 +9,8 @@ import { toast } from '../../components/Toast';
 import { Section } from './common';
 import { first, newId, shortDate, type Ctx } from './util';
 import { challengeProgress, type Row } from './stats';
+import { Swap } from '../../components/motion';
+import { useFlip, useListPresence } from '../../lib/motion';
 
 function StartSheet({ c, open, onClose }: { c: Ctx; open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState('');
@@ -42,10 +44,15 @@ export default function Challenges({ c }: { c: Ctx }) {
   const list = useItems<Challenge>('challenges').filter((x) => !x.data.archived);
   const checks = useItems<ChallengeCheck>('checks').map((k) => k.data);
   const [open, setOpen] = useState(false);
+  const [seq, setSeq] = useState(0); // a fresh form per opening; the key never changes on close, so the sheet slides away
   const pn = first(c.partnerName);
   const rows = list.map((ch) => ({ ch, p: challengeProgress(ch.data, ch.id, checks, c.meId, c.partnerId, c.t) }))
     .sort((a, b) => Number(a.p.finished) - Number(b.p.finished) || b.ch.data.start.localeCompare(a.ch.data.start));
   const active = rows.filter((r) => !r.p.finished).length;
+  // finished challenges sink with a glide; a removed one fades out first
+  const shown = useListPresence(rows, (r) => r.ch.id);
+  const listRef = useRef<HTMLUListElement>(null);
+  useFlip(listRef, shown.map((x) => x.key + (x.item.p.finished ? 'f' : '') + (x.exiting ? '-' : '')).join());
 
   const checkIn = (ch: Row<Challenge>) => {
     const id = `${ch.id}:${c.t}:${c.meId}`;
@@ -63,9 +70,9 @@ export default function Challenges({ c }: { c: Ctx }) {
     <Section id="challenges" title="Couple challenges" order={60} defaultOpen={false} meta={active ? `${active} on` : rows.length ? 'Done' : undefined}>
       <div className="card tg-list-card">
         {rows.length ? (
-          <ul className="tg-list">
-            {rows.map(({ ch, p }) => (
-              <li key={ch.id} className={`tg-ch${p.finished ? ' done' : ''}`} data-testid="challenge">
+          <ul className="tg-list" ref={listRef}>
+            {shown.map(({ item: { ch, p }, exiting }) => (
+              <li key={ch.id} data-flip={ch.id} className={`tg-ch${p.finished ? ' done' : ''}${exiting ? ' flip-exit' : ''}`} data-testid={exiting ? undefined : 'challenge'} aria-hidden={exiting || undefined}>
                 <div className="tg-ch-h">
                   <span className="tg-ch-title">{ch.data.title}</span>
                   <span className="tg-ch-when">{p.finished ? `Finished ${shortDate(p.end)}` : `Day ${p.dayIndex} of ${ch.data.days}`}</span>
@@ -75,18 +82,18 @@ export default function Challenges({ c }: { c: Ctx }) {
                   <div><span>{pn}</span><Bar pct={p.theirs / ch.data.days} color="var(--accent-2)" height={3} /><span className="tg-mono">{p.theirs}/{ch.data.days}</span></div>
                 </div>
                 <div className="tg-ch-foot">
-                  {p.finished ? <span className="tg-muted">{p.mine >= ch.data.days && p.theirs >= ch.data.days ? 'Both of you went the distance.' : 'Over. Every day you showed up counted.'}</span>
+                  <Swap as="span" k={p.finished ? 'f' : p.checkedToday.me ? 'in' : 'todo'} className="tg-ch-act">{p.finished ? <span className="tg-muted">{p.mine >= ch.data.days && p.theirs >= ch.data.days ? 'Both of you went the distance.' : 'Over. Every day you showed up counted.'}</span>
                     : p.checkedToday.me ? <span className="tg-ok"><IconCheck size={14} /> You checked in today{p.checkedToday.partner ? `, so did ${pn}` : ''}</span>
-                    : <Button onClick={() => checkIn(ch)}>Check in today</Button>}
+                    : <Button onClick={() => checkIn(ch)}>Check in today</Button>}</Swap>
                   <Button variant="text" onClick={() => remove(ch)} aria-label={`Remove challenge ${ch.data.title}`}>Remove</Button>
                 </div>
               </li>
             ))}
           </ul>
         ) : <p className="tg-empty">Pick something to do together for a week or a month. Each of you checks in daily, {`+${COUPLE_XP.check}`} XP a check-in.</p>}
-        <Button variant="ghost" className="tg-add" onClick={() => setOpen(true)}><IconPlus size={14} /> Start a challenge</Button>
+        <Button variant="ghost" className="tg-add" onClick={() => { setSeq((n) => n + 1); setOpen(true); }}><IconPlus size={14} /> Start a challenge</Button>
       </div>
-      <StartSheet key={String(open)} c={c} open={open} onClose={() => setOpen(false)} />
+      <StartSheet key={seq} c={c} open={open} onClose={() => setOpen(false)} />
     </Section>
   );
 }

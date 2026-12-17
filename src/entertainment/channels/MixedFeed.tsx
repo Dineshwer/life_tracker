@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { toast } from '../../components/Toast';
+import { DUR, reduceMotion } from '../../lib/motion';
+import { SkelRows } from '../ui/Chips';
 import { useStore } from '../../store';
 import { Button } from '../../components/ui';
 import type { ChannelView } from '../contract';
@@ -6,6 +9,9 @@ import { usePlayer } from '../ui/player';
 import { useChannelFeed } from './useChannelFeed';
 import { VideoRow } from './VideoRow';
 import { MIN_LEN, ago, readHidden, writeHidden, ytChannelUrl } from './util';
+
+/** Run after a row's leave animation; at once when motion is reduced. */
+const after = (fn: () => void) => { if (reduceMotion()) fn(); else window.setTimeout(fn, DUR.mid); };
 
 /** The combined newest-first feed of my channels (already filtered to the topic chip by `visible`). */
 export default function MixedFeed({ channels, visible }: { channels: ChannelView[]; visible: (c: ChannelView) => boolean }) {
@@ -21,7 +27,12 @@ export default function MixedFeed({ channels, visible }: { channels: ChannelView
     .sort((a, b) => b.at - a.at)
     .filter((v, i, all) => all.findIndex((x) => x.ytId === v.ytId) === i) // collabs appear on several channels
     .slice(0, 80), [feed.items, byId, visible, hidden, known]);
-  const hide = (id: string) => { const n = [...hidden, id]; setHidden(n); writeHidden(n); };
+  const hideNow = (id: string) => setHidden((h) => { const n = [...h, id]; writeHidden(n); return n; });
+  const unhide = (id: string) => setHidden((h) => { const n = h.filter((x) => x !== id); writeHidden(n); return n; });
+  // a row you act on folds away first, then leaves (no jump of the rows below)
+  const [leaving, setLeaving] = useState<string[]>([]);
+  const leave = (id: string, then: () => void) => { setLeaving((l) => [...l, id]); after(() => { then(); setLeaving((l) => l.filter((x) => x !== id)); }); };
+  const hide = (id: string, title: string) => leave(id, () => { hideNow(id); toast(`Hidden: ${title}`, { undo: () => unhide(id) }); });
   const failedChannels = feed.failed.map((id) => byId.get(id)).filter((c): c is ChannelView => !!c);
   const allFailed = !feed.busy && feed.items.length === 0 && failedChannels.length > 0;
 
@@ -29,6 +40,7 @@ export default function MixedFeed({ channels, visible }: { channels: ChannelView
   return (
     <div>
       {feed.busy && <p className="ch-note" role="status">Loading your channels… {feed.done} of {feed.total}</p>}
+      {feed.busy && shown.length === 0 && <SkelRows n={3} />}
       {allFailed && (
         <div className="ch-note ch-down" role="alert">
           <strong>Mirror servers are down right now</strong>
@@ -46,10 +58,10 @@ export default function MixedFeed({ channels, visible }: { channels: ChannelView
       {!feed.busy && feed.items.length > 0 && shown.length === 0 && <p className="ch-empty">Nothing new in this topic.</p>}
       <ul className="ch-list" aria-label="Latest videos from your channels">
         {shown.map((v) => (
-          <VideoRow key={v.ytId} ytId={v.ytId} title={v.title} dur={v.dur} meta={`${v.channel} · ${ago(v.at)}`} onPlay={() => play({ ytId: v.ytId, title: v.title })}>
+          <VideoRow key={v.ytId} leaving={leaving.includes(v.ytId)} ytId={v.ytId} title={v.title} dur={v.dur} meta={`${v.channel} · ${ago(v.at)}`} onPlay={() => play({ ytId: v.ytId, title: v.title })}>
             <Button onClick={() => play({ ytId: v.ytId, title: v.title })}>Play</Button>
-            <Button variant="ghost" onClick={() => addVideo(v.ytId, v.title, 'learn')}>Save for later</Button>
-            <Button variant="text" onClick={() => hide(v.ytId)}>Not interested</Button>
+            <Button variant="ghost" onClick={() => leave(v.ytId, () => { addVideo(v.ytId, v.title, 'learn'); toast(`Saved for later: ${v.title}`); })}>Save for later</Button>
+            <Button variant="text" onClick={() => hide(v.ytId, v.title)}>Not interested</Button>
           </VideoRow>
         ))}
       </ul>

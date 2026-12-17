@@ -1,10 +1,11 @@
-/* entrance */
-@keyframes tk-up { from { opacity: 0; transform: translateY(10px); } }
-.tk-fx { animation: tk-up .55s var(--ease) both; animation-delay: min(calc(var(--i, 0) * 55ms), 360ms); }
+/* entrances: the shared .enter (styles/motion.css); switching tabs slides the list in from the side of the tab you picked */
+.tk-view[data-dir='next'] { animation: in-tab-next var(--d-slow) var(--ios) both; }
+.tk-view[data-dir='prev'] { animation: in-tab-prev var(--d-slow) var(--ios) both; }
+.tk-empty { animation: enter var(--d-mid) var(--ios) both 80ms; }
 
 /* composer */
-.tk-composer { display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px; margin-top: 24px; transition: box-shadow .25s var(--ease), border-color .25s var(--ease); }
-.tk-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--shadow), 0 0 0 4px var(--glow), 0 0 44px -8px var(--glow); }
+.tk-composer { display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 20px; margin-top: 24px; transition: box-shadow var(--d-mid) ease, border-color var(--d-mid) ease; }
+.tk-composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--shadow), 0 0 0 4px var(--glow); }
 .tk-composer-plus { color: var(--accent); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--glow); flex: none; }
 .tk-composer input { flex: 1; min-width: 0; background: none; border: 0; padding: 12px 0; font-size: 1.2rem; font-weight: 450; letter-spacing: -.005em; }
 .tk-composer input::placeholder { color: var(--faint); font-family: var(--font-display); font-style: var(--em-style); font-weight: var(--display-weight); }
@@ -18,34 +19,33 @@
 
 /* segmented control with sliding thumb */
 .tk-seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); margin-top: 24px; padding: 4px; border-radius: calc(var(--r-card) * .78); background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--line); box-shadow: 0 1px 3px color-mix(in srgb, var(--accent-ink) 20%, transparent) inset; }
-.tk-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: var(--r-control); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow), 0 0 18px -6px var(--glow); transform: translateX(calc(var(--k) * 100%)); transition: transform .38s cubic-bezier(.5, 1.25, .5, 1); }
+.tk-seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: var(--r-control); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow); transform: translate3d(calc(var(--k) * 100%), 0, 0); transition: transform var(--d-slow) var(--ios); }
 .tk-seg button { position: relative; z-index: 1; background: none; border: 0; padding: 10px 4px; font-size: .9rem; font-weight: 550; color: var(--muted); border-radius: var(--r-control); min-width: 0; transition: color .2s var(--ease); }
-.tk-seg button:hover { color: var(--text); }
+@media (hover: hover) { .tk-seg button:hover { color: var(--text); } }
 .tk-seg button.on { color: var(--text); }
-.tk-seg sup { font-family: var(--font-mono); font-size: .64rem; color: var(--accent-2); margin-left: 4px; font-weight: 500; }
+.tk-seg sup { font-family: var(--font-mono); font-size: .64rem; color: var(--accent-2); margin-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; transition: opacity var(--d-fast) ease; }
+.tk-seg sup.zero { visibility: hidden; opacity: 0; }
 
 /* filter chips */
 .tk-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 0; align-items: center; }
-.tk-chip { display: inline-flex; align-items: center; gap: 7px; background: none; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 12px; font-size: .74rem; font-weight: 600; text-transform: capitalize; letter-spacing: .02em; color: var(--muted); transition: all .2s var(--ease); }
+.tk-chip { display: inline-flex; align-items: center; gap: 7px; background: none; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 12px; font-size: .74rem; font-weight: 600; text-transform: capitalize; letter-spacing: .02em; color: var(--muted); transition: color var(--d-fast) ease, border-color var(--d-fast) ease, background var(--d-fast) ease; }
 .tk-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: .7; }
-.tk-chip:hover { color: var(--text); border-color: var(--line-strong); }
+@media (hover: hover) { .tk-chip:hover { color: var(--text); border-color: var(--line-strong); } }
 .tk-chip.on { color: var(--text); border-color: color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent); }
 .tk-chip.on i { opacity: 1; box-shadow: 0 0 8px var(--c); }
 .tk-tagchip { text-transform: none; font-weight: 500; color: var(--faint); }
 .tk-chips .tk-sep { width: 1px; height: 16px; background: var(--line-strong); }
 
 /* groups & rows */
-.tk-view { animation: tk-up .4s var(--ease) both; }
 .tk-group { margin-top: 32px; }
 .tk-group h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.65rem; letter-spacing: var(--display-tracking); text-transform: var(--display-transform); font-variation-settings: var(--display-var); display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px 4px; }
 .tk-group h3.over { color: var(--danger); font-style: var(--em-style); }
 .tk-group h3 small { font-family: var(--font-ui); font-size: .7rem; font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: var(--label-transform); color: var(--faint); }
 .tk-list { padding: 4px 0; }
 .tk-row { position: relative; display: flex; gap: 16px; padding: 16px 20px; align-items: flex-start; transition: opacity .5s var(--ease) .15s, background .2s var(--ease); }
-.tk-row + .tk-row { border-top: 1px solid var(--line); }
-.tk-row:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); }
+.tk-rowwrap + .tk-rowwrap .tk-row { border-top: 1px solid var(--line); }
+@media (hover: hover) { .tk-row:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); } }
 .tk-row .ring { width: 32px; height: 32px; margin-top: 1px; }
-.tk-row .ring:active { transform: scale(.9); }
 .tk-row.done { opacity: .55; }
 .tk-main { flex: 1; min-width: 0; }
 .tk-hit { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; }
@@ -63,7 +63,10 @@
 .tk-subrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: .92rem; color: var(--muted); }
 .tk-subrow .ring { width: 20px; height: 20px; }
 .tk-subrow .ring svg { width: 11px; height: 11px; }
+.tk-subrow { transition: opacity var(--d-mid) ease; }
 .tk-subrow.done { opacity: .6; }
+.tk-arc circle { transition: stroke-dasharray var(--d-slow) var(--ios); }
+.tk-arc { font-variant-numeric: tabular-nums; }
 
 /* XP float */
 .tk-xp { position: absolute; right: 18px; top: 10px; pointer-events: none; font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: var(--accent-2); padding: 3px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent-2) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent-2) 40%, transparent); box-shadow: 0 0 20px -2px var(--glow-2), 0 0 12px color-mix(in srgb, var(--accent-2) 30%, transparent); animation: tk-float 1.4s var(--ease) both; z-index: 2; }
@@ -78,9 +81,12 @@
 .tk-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .tk-hint { font-size: .78rem; color: var(--muted); margin: -8px 0 16px; line-height: 1.5; }
 .tk-opts { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: calc(var(--r-control) * 1.2); background: color-mix(in srgb, var(--bg) 60%, transparent); }
-.tk-opts button { flex: 1; background: none; border: 0; border-radius: calc(var(--r-control) * .8); padding: 9px 4px; font-size: .84rem; font-weight: 550; color: var(--muted); transition: all .2s var(--ease); }
-.tk-opts button:hover { color: var(--text); }
-.tk-opts button.on { background: var(--raised); color: var(--text); box-shadow: var(--shadow); }
+.tk-opts button { flex: 1; background: none; border: 0; border-radius: calc(var(--r-control) * .8); padding: 9px 4px; font-size: .84rem; font-weight: 550; color: var(--muted); transition: color var(--d-fast) ease; position: relative; z-index: 1; }
+@media (hover: hover) { .tk-opts button:hover { color: var(--text); } }
+.tk-opts button.on { color: var(--text); }
+.tk-opts { position: relative; }
+.tk-opts-thumb { position: absolute; left: 0; top: 0; width: var(--thumb-w, 0); height: var(--thumb-h, 0); opacity: var(--thumb-o, 0); transform: translate3d(var(--thumb-x, 0), var(--thumb-y, 0), 0);
+  border-radius: calc(var(--r-control) * .8); background: var(--raised); box-shadow: var(--shadow); pointer-events: none; transition: transform var(--d-mid) var(--ios), width var(--d-mid) var(--ios), opacity var(--d-fast) ease; }
 .tk-sub-edit { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
 .tk-sub-edit span { flex: 1; overflow-wrap: anywhere; }
 .tk-sub-add { display: flex; gap: 8px; margin-top: 8px; }
@@ -101,9 +107,12 @@
 
 /* phones: the add box sits by the thumb, just above the bottom bar (and drops down when the bar hides) */
 @media (max-width: 859px) {
-  .tk-composer { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    margin: 0; z-index: 18; background: var(--surface); transition: bottom .22s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease); }
-  body[data-bar='hidden'] .tk-composer { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  /* :root .card raises it above skins that set .card { position: relative } (grimoire, bauhaus...) */
+  :root .tk-composer.card { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    margin: 0; z-index: 18; background: var(--surface); transition: transform var(--d-mid) var(--ios), opacity var(--d-fast) ease, box-shadow var(--d-mid) ease, border-color var(--d-mid) ease; }
+  /* follows the bar when it hides (transform, never `bottom`) */
+  :root body[data-bar='hidden'] .tk-composer.card { transform: translate3d(0, calc(76px), 0); transition-duration: var(--d-slow); }
+  :root .tk-composer.card.leaving { opacity: 0; transform: translate3d(0, 12px, 0); pointer-events: none; }
   body:has(.tk-composer) .main { padding-bottom: calc(196px + env(safe-area-inset-bottom, 0px)); }
   body:has(.tk-composer) .toast-host { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
 }

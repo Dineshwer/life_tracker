@@ -19,7 +19,7 @@
 .cr-thumb-done { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--btn-bg); color: var(--btn-ink); font-size: .65rem; }
 .cr-prog { display: grid; gap: 6px; }
 .cr-bar { height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
-.cr-bar i { display: block; height: 100%; background: var(--accent); border-radius: var(--r-pill); box-shadow: var(--bar-glow); color: var(--accent); }
+.cr-bar i { display: block; height: 100%; width: 100%; transform-origin: left; transition: transform .6s var(--ios); background: var(--accent); border-radius: var(--r-pill); box-shadow: var(--bar-glow); color: var(--accent); }
 .cr-status { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cr-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cr-primary { padding-inline: 18px; }

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { useStore } from '../../store';
 import { Button } from '../../components/ui';
 import { mirrorBase } from '../../lib/mirror';
+import { Collapse } from '../../components/motion';
 
 export interface PlayItem { ytId: string; title: string; /** set when playing a lecture so the embed continues the playlist */ playlistId?: string }
 interface Ctx { play: (item: PlayItem) => void; current: PlayItem | null }
@@ -16,9 +17,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const src = current && `https://www.youtube-nocookie.com/embed/${current.ytId}?rel=0&autoplay=1${current.playlistId ? `&list=${encodeURIComponent(current.playlistId)}` : ''}`;
   return (
     <PlayerCtx.Provider value={value}>
+      {/* the player opens and closes smoothly (no jump of everything below); the video fades in once it has loaded */}
+      <Collapse open={!!current}>
       {current && (
         <section className="en-player card" aria-label="Player">
-          <div className="en-frame"><iframe src={src!} title={current.title} allow="accelerometer; autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen /></div>
+          <div className="en-frame"><iframe key={src!} src={src!} title={current.title} allow="accelerometer; autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen className="mo-img" onLoad={(e) => e.currentTarget.classList.add('loaded')} /></div>
           <div className="en-player-bar">
             <div className="en-title">{current.title}</div>
             <div className="en-actions">
@@ -29,6 +32,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           </div>
         </section>
       )}
+      </Collapse>
       {children}
     </PlayerCtx.Provider>
   );

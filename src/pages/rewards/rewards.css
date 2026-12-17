@@ -1,6 +1,5 @@
-@keyframes rw-rise { from { opacity: 0; transform: translateY(12px); } }
-@keyframes rw-pulse { 0%, 100% { box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--accent-2) 45%, transparent), 0 0 32px -6px var(--accent-2); } 50% { box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--accent-2) 70%, transparent), 0 0 48px -4px var(--accent-2); } }
-.rw-rise-in { animation: rw-rise .55s var(--ease) both; animation-delay: min(calc(var(--i, 0) * 60ms), 360ms); }
+/* entrance: the shared .enter. The glow of an unlocked reward breathes through the opacity of a layer (cheap), not box-shadow repaints */
+@keyframes rw-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 .rw-head { margin-top: 16px; padding: 24px; display: grid; gap: 16px; background: radial-gradient(420px 220px at 0 0, var(--glow-2), transparent 70%), var(--card); }
 @media (min-width: 860px) { .rw-head { grid-template-columns: auto 1fr; align-items: end; gap: 48px; padding: 32px 40px; } }
@@ -16,9 +15,10 @@
 .rw-arc { position: relative; width: 56px; height: 56px; }
 .rw-arc svg { width: 100%; height: 100%; display: block; }
 .rw-arc .p { position: absolute; inset: 0; display: grid; place-items: center; font-size: .72rem; font-weight: 600; color: var(--muted); font-family: var(--font-mono); }
-.rw-arcfill { transition: stroke-dashoffset .8s var(--ease); }
+.rw-arcfill { transition: stroke-dashoffset .8s var(--ios); }
 .rw-title { overflow-wrap: anywhere; font-size: 1.6rem; line-height: 1.15; background: none; border: 0; padding: 0; text-align: left; font-weight: var(--display-weight); }
-.rw-title:hover { color: var(--accent-2); }
+@media (hover: hover) { .rw-title:hover { color: var(--accent-2); } }
+.rw-title { transition: color var(--d-mid) var(--ios); }
 .rw-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .rw-costn { font-size: 2rem; line-height: 1; }
 .rw-cost { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
@@ -28,7 +28,13 @@
 .rw-almost .rw-arcfill { filter: drop-shadow(0 0 4px var(--accent-2)); }
 .rw-state { display: inline-flex; align-items: center; gap: .5em; }
 .rw-almost .rw-state::before, .rw-open .rw-state::before { content: ''; width: .6em; height: .6em; border-radius: 50%; background: var(--accent-2); }
-.rw-open { background: radial-gradient(300px 200px at 50% 0, var(--glow-2), transparent 75%), var(--card); border-color: color-mix(in srgb, var(--accent-2) 40%, var(--line)); animation: rw-rise .55s var(--ease) both, rw-pulse 4s ease-in-out 1s infinite; animation-delay: min(calc(var(--i, 0) * 60ms), 360ms), 1s; }
+.rw-open { background: radial-gradient(300px 200px at 50% 0, var(--glow-2), transparent 75%), var(--card); border-color: color-mix(in srgb, var(--accent-2) 40%, var(--line)); }
+.rw-open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2) 70%, transparent), 0 0 44px -6px var(--accent-2); opacity: .55; animation: rw-breathe 4s ease-in-out 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .rw-open::after { animation: none; } }
+.rw-claiming { animation: rw-claim var(--d-mid) var(--ios) forwards !important; pointer-events: none; }
+@keyframes rw-claim { to { opacity: 0; transform: scale(.92) translate3d(0, -8px, 0); } }
+.rw-wall { position: relative; }
+.rw-big, .rw-costn, .rw-arc .p { font-variant-numeric: tabular-nums; }
 .rw-open .rw-arc .p { color: var(--accent-2); }
 .rw-open .rw-arcfill { filter: drop-shadow(0 0 6px var(--accent-2)); }
 .rw-open .rw-costn { color: var(--accent-2); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { TOPICS, FIN_SUBS, type ChannelView, type FinSub, type TopicId } from '../contract';
 import { useChannels } from '../state';
@@ -20,6 +20,11 @@ export default function ChannelsTab() {
   const [sub, setSub] = useState<FinSub | 'all'>('all');
   const [oneId, setOneId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  // a preview pushes in from the right; Back slides the list back in where you left it
+  const listY = useRef(0); const [back, setBack] = useState(false);
+  const openPreview = (id: string) => { listY.current = window.scrollY; setBack(false); setPreviewId(id); };
+  const closePreview = () => { setBack(true); setPreviewId(null); };
+  useLayoutEffect(() => { if (previewId) window.scrollTo(0, 0); else if (back) window.scrollTo(0, listY.current); }, [previewId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const source = list === 'mine' ? api.mine : api.suggested;
   const available = useMemo(() => [...new Set(source.map((c) => c.topic))], [source]);
@@ -40,16 +45,16 @@ export default function ChannelsTab() {
   if (preview) {
     const isMine = preview.list === 'mine';
     return (
-      <div className="ch">
-        <ChannelPage channel={preview} backLabel="Back to Suggested" onBack={() => setPreviewId(null)} actions={isMine
+      <div className="ch en-push">
+        <ChannelPage channel={preview} backLabel="Back to Suggested" onBack={closePreview} actions={isMine
           ? <span className="ch-saved">In your channels</span>
-          : <><Button onClick={() => { api.addToMine(preview.handle); setPreviewId(null); }}>+ Add to mine</Button><Button variant="text" onClick={() => { api.dismiss(preview.handle); setPreviewId(null); }}>Not interested</Button></>} />
+          : <><Button onClick={() => { api.addToMine(preview.handle); closePreview(); }}>+ Add to mine</Button><Button variant="text" onClick={() => { api.dismiss(preview.handle); closePreview(); }}>Not interested</Button></>} />
       </div>
     );
   }
 
   return (
-    <div className="ch">
+    <div className={`ch${back ? ' en-pop' : ''}`}>
       <Segmented<List> label="Channel list" value={list} onChange={(v) => { setList(v); }} options={[{ id: 'mine', label: 'Mine', count: api.mine.length }, { id: 'suggested', label: 'Suggested', count: api.suggested.length }]} />
       <TopicChips value={topic} onChange={pick} available={available} sub={sub} onSub={setSub} />
 
@@ -65,7 +70,7 @@ export default function ChannelsTab() {
                 <div className="ch-strip" role="group" aria-label="Your channels">
                   {filtered.map((c) => <button key={c.id} type="button" className={c.id === one?.id ? 'on' : ''} aria-pressed={c.id === one?.id} onClick={() => setOneId(c.id)}>{c.name}</button>)}
                 </div>
-                {one && <ChannelPage key={one.id} channel={one} actions={mineActions(one)} />}
+                {one && <div key={one.id} className="mo-swap"><ChannelPage channel={one} actions={mineActions(one)} /></div>}
               </>
             ))}
         </>
@@ -78,7 +83,7 @@ export default function ChannelsTab() {
           <ul className="ch-list">
             {filtered.map((c) => (
               <li key={c.id} className="card ch-card">
-                <button type="button" className="ch-cardhead" onClick={() => setPreviewId(c.id)} aria-label={`Preview ${c.name}`}>
+                <button type="button" className="ch-cardhead" onClick={() => openPreview(c.id)} aria-label={`Preview ${c.name}`}>
                   <Avatar name={c.name} />
                   <span className="ch-headtxt">
                     <span className="ch-name">{c.name}</span>

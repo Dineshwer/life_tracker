@@ -4,6 +4,8 @@ import { today } from '../../lib/dates';
 import { MOBILITY, type MobRoutine } from './program';
 import { DemoBody } from './demos';
 import { synced } from '../../lib/synced';
+import { Collapse } from '../../components/motion';
+import { advance, popId } from './anim';
 
 const key = (d: string) => `ledger-mobility-${d}`;
 const read = (d: string): string[] => { try { return JSON.parse(synced.getItem(key(d)) ?? '[]'); } catch { return []; } };
@@ -26,7 +28,7 @@ export default function DrillRows({ routineId, routine, openId, setOpenId, onPro
     const ref = `mob:${r.id}:${d}`;
     if (full && !xp.some((e) => e.ref === ref)) addXP({ date: d, stat: 'body', amount: r.minutes >= 30 ? 20 : 8, reason: `${r.name} done`, ref });
   };
-  const tick = (i: number) => { const on = done.includes(did(i)); set(on ? done.filter((x) => x !== did(i)) : [...done, did(i)]); if (!on) setOpenId(undefined); };
+  const tick = (i: number) => { const on = done.includes(did(i)); set(on ? done.filter((x) => x !== did(i)) : [...done, did(i)]); popId(`dot:${did(i)}`); if (!on) advance(setOpenId); };
   const n = r.items.filter((_, i) => done.includes(did(i))).length;
 
   return (
@@ -38,17 +40,17 @@ export default function DrillRows({ routineId, routine, openId, setOpenId, onPro
           return (
             <li key={i} className={`acc-row ${on ? 'done' : ''} ${open ? 'open' : ''}`}>
               <button className="acc-h" aria-expanded={open} onClick={() => setOpenId(open ? null : `d:${i}`)}>
-                <span className="lg-dot" aria-hidden>{on ? '✓' : i + 1}</span>
+                <span className="lg-dot" data-pop={`dot:${did(i)}`} aria-hidden>{on ? '✓' : i + 1}</span>
                 <span className="acc-main"><span className="acc-name">{it.name}</span><span className="acc-sub mono">{it.dose}</span></span>
-                <span className="acc-chev" aria-hidden>{open ? '−' : '+'}</span>
+                <span className="acc-chev" aria-hidden>+</span>
               </button>
-              {open && (
+              <Collapse open={open}>
                 <div className="acc-body">
                   {it.note && <p className="gym-muted lg-note">{it.note}</p>}
                   <div className="lg-actions"><button className="gym-btn" onClick={() => tick(i)}>{on ? 'Undo' : 'Done, next'}</button><span className="label">{it.src}</span></div>
                   <DemoBody k={it.demo} autoVideo />
                 </div>
-              )}
+              </Collapse>
             </li>
           );
         })}

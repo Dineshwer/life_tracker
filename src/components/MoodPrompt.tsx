@@ -7,6 +7,7 @@ import { MoodIcon } from './MoodIcon';
 import { MOOD_WORDS, slotFor } from '../couple/rules';
 import { today } from '../lib/dates';
 import type { Mood, MoodSlot } from '../types';
+import { pop, reduceMotion } from '../lib/motion';
 import './mood-prompt.css';
 
 /* The mood check-in popup: when the app is opened (or comes back to the front) and this time of day's check-in is not logged yet,
@@ -35,12 +36,15 @@ export default function MoodPrompt() {
       const logged = useStore.getState().moods.some((m) => m.date === d && m.slot === sl);
       if (logged && !forced) return; // a long-press or a reminder opens it anyway (to change it)
       if (!forced && (readSkip() === k || navigator.webdriver)) return;
+      // never over a page that is still moving or another sheet: try again a moment later
+      if (document.querySelector('.route-exit') || document.documentElement.classList.contains('sheet-open')) { retry = window.setTimeout(check, 700); return; }
       setDate(d); setSlot(sl); setKey(k); setOpen(true);
     };
+    let retry = 0;
     // a moment after opening, so a fresh device has pulled today's check-ins from the cloud first
     const t = window.setTimeout(check, forced ? 300 : 1500);
     document.addEventListener('visibilitychange', check);
-    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', check); };
+    return () => { window.clearTimeout(t); window.clearTimeout(retry); document.removeEventListener('visibilitychange', check); };
   }, [loc.search]);
 
   // logged meanwhile (another device, or the Today card): close
@@ -53,9 +57,14 @@ export default function MoodPrompt() {
     if (q.has('checkin')) { q.delete('checkin'); nav({ pathname: loc.pathname, search: q.toString() ? `?${q}` : '' }, { replace: true }); }
   };
   const close = (skip: boolean) => { if (skip) writeSkip(key); setOpen(false); clearParam(); };
-  const pick = (lv: Mood['mood']) => {
+  const [chosen, setChosen] = useState<number | null>(null);
+  useEffect(() => { if (open) setChosen(null); }, [open]);
+  const pick = (lv: Mood['mood'], el?: HTMLElement) => {
     logMood(date, slot, lv);
-    setOpen(false); clearParam();
+    // show the choice for a beat (it lights up and pops), then the sheet slides away
+    setChosen(lv); pop(el?.querySelector('.mp-ic') ?? null, 1.2);
+    const done = () => { setOpen(false); clearParam(); };
+    if (reduceMotion()) done(); else window.setTimeout(done, 220);
     toast(`Logged: ${MOOD_WORDS[lv]} ${PHRASE[slot]}`, { undo: () => useStore.getState().logMood(date, slot, null) });
   };
 
@@ -64,7 +73,7 @@ export default function MoodPrompt() {
       <div className="mp" data-testid="mood-prompt">
         <div className="mp-levels" role="group" aria-label={`How are you ${PHRASE[slot]}?`}>
           {LEVELS.map((lv) => (
-            <button key={lv} type="button" className="mp-lv" onClick={() => pick(lv)}>
+            <button key={lv} type="button" className={`mp-lv${chosen === lv ? ' on' : ''}`} aria-pressed={chosen === lv} onClick={(e) => pick(lv, e.currentTarget)}>
               <span className="mp-ic"><MoodIcon level={lv} size={34} /></span>
               <span>{MOOD_WORDS[lv]}</span>
             </button>

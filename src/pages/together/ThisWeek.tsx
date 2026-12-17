@@ -7,6 +7,7 @@ import { Button, Field, Sheet } from '../../components/ui';
 import { toast } from '../../components/Toast';
 import { Section } from './common';
 import { first, shortDate, type Ctx } from './util';
+import { Num, Swap } from '../../components/motion';
 
 const duelName = (t: DuelType) => DUELS.find((x) => x.id === t)?.name ?? 'Points race';
 
@@ -38,15 +39,19 @@ function ReviewForm({ c, mine }: { c: Ctx; mine?: Review }) {
   const [win, setWin] = useState(mine?.win ?? '');
   const [fix, setFix] = useState(mine?.fix ?? '');
   const [editing, setEditing] = useState(!mine);
+  // the form and the saved review cross-fade into each other
   if (mine && !editing) {
     return (
+      <Swap k="view">
       <div className="tg-review" data-testid="review-mine">
         <div className="tg-review-h"><span className="label">You</span><Button variant="text" onClick={() => setEditing(true)}>Edit</Button></div>
         <p><b>Win</b> {mine.win}</p><p><b>Fix</b> {mine.fix}</p>
       </div>
+      </Swap>
     );
   }
   return (
+    <Swap k="edit">
     <form className="tg-review tg-form" onSubmit={(e) => {
       e.preventDefault(); if (!win.trim() && !fix.trim()) return;
       const r: Review = { week: c.d.week, user: c.meId, win: win.trim(), fix: fix.trim() };
@@ -58,6 +63,7 @@ function ReviewForm({ c, mine }: { c: Ctx; mine?: Review }) {
         <Button type="submit" disabled={!win.trim() && !fix.trim()}>Save review</Button>
       </div>
     </form>
+    </Swap>
   );
 }
 
@@ -66,6 +72,8 @@ export default function ThisWeek({ c }: { c: Ctx }) {
   const bets = useItems<Bet>('bets');
   const reviews = useItems<Review>('reviews');
   const [betOpen, setBetOpen] = useState(false);
+  // a fresh stake form each time the sheet opens (keyed on opening, not on closing, so the sheet can slide away)
+  const [betSeq, setBetSeq] = useState(0);
   const pn = first(c.partnerName);
   const myBet = bets.find((b) => b.id === `${d.week}:${c.meId}`)?.data.owes;
   const theirBet = bets.find((b) => b.id === `${d.week}:${c.partnerId}`)?.data.owes;
@@ -100,14 +108,14 @@ export default function ThisWeek({ c }: { c: Ctx }) {
         <div className="tg-score" data-testid="duel-score">
           <div className={`tg-side${duel.leader === 'me' ? ' lead' : ''}`}>
             <span className="label">You</span>
-            <span className="display tg-score-n">{duel.me}</span>
-            <span className="tg-score-bar" style={{ width: `${(duel.me / max) * 100}%` }} />
+            <span className="display tg-score-n"><Num value={duel.me} /></span>
+            <span className="tg-score-bar" style={{ ['--s' as string]: Math.max(0.03, duel.me / max) }} />
           </div>
-          <div className="tg-vs"><span className="tg-leader">{leaderText}</span><span className="tg-unit">{duel.unit}</span></div>
+          <div className="tg-vs"><Swap as="span" k={leaderText} className="tg-leader">{leaderText}</Swap><span className="tg-unit">{duel.unit}</span></div>
           <div className={`tg-side right${duel.leader === 'partner' ? ' lead' : ''}`}>
             <span className="label">{pn}</span>
-            <span className="display tg-score-n">{duel.partner}</span>
-            <span className="tg-score-bar" style={{ width: `${(duel.partner / max) * 100}%` }} />
+            <span className="display tg-score-n"><Num value={duel.partner} /></span>
+            <span className="tg-score-bar" style={{ ['--s' as string]: Math.max(0.03, duel.partner / max) }} />
           </div>
         </div>
 
@@ -115,7 +123,7 @@ export default function ThisWeek({ c }: { c: Ctx }) {
           <div className="tg-stake" data-testid="bet-mine">
             <span className="label">If you lose</span>
             <p>{myBet ?? <span className="tg-muted">No stake yet.</span>}</p>
-            <Button variant="ghost" onClick={() => setBetOpen(true)}>{myBet ? 'Change stake' : 'Set your stake'}</Button>
+            <Button variant="ghost" onClick={() => { setBetSeq((n) => n + 1); setBetOpen(true); }}>{myBet ? 'Change stake' : 'Set your stake'}</Button>
           </div>
           <div className="tg-stake" data-testid="bet-partner">
             <span className="label">If {pn} loses</span>
@@ -136,13 +144,13 @@ export default function ThisWeek({ c }: { c: Ctx }) {
 
       <div className="card tg-reviews">
         <div className="tg-card-h"><span className="label">Weekly duo review</span></div>
-        <ReviewForm key={myReview ? 'has' : 'none'} c={c} mine={myReview} />
+        <Swap k={myReview ? 'has' : 'none'}><ReviewForm key={myReview ? 'has' : 'none'} c={c} mine={myReview} /></Swap>
         <div className="tg-review tg-review-theirs" data-testid="review-partner">
           <span className="label">{pn}</span>
           {theirReview ? <><p><b>Win</b> {theirReview.win}</p><p><b>Fix</b> {theirReview.fix}</p></> : <p className="tg-muted">{pn} has not written theirs yet.</p>}
         </div>
       </div>
-      <BetSheet key={`${betOpen}`} c={c} open={betOpen} current={myBet} onClose={() => setBetOpen(false)} />
+      <BetSheet key={betSeq} c={c} open={betOpen} current={myBet} onClose={() => setBetOpen(false)} />
     </Section>
   );
 }
